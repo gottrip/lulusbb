@@ -89,6 +89,15 @@
     border-radius:999px;padding:3px 9px;white-space:nowrap;}
   .meal-extra{font-size:14px;color:var(--muted);margin-top:8px;line-height:1.6;}
   .big-btn.pump{background:var(--pump);}
+  .start-milk-btn{width:100%;min-height:68px;margin-top:14px;font-size:21px;font-weight:900;
+    color:#fff;background:var(--milk);border-radius:16px;padding:12px;box-shadow:0 4px 14px rgba(245,158,11,.35);}
+  .start-milk-btn:active{transform:scale(.98);}
+  .milk-hint{color:var(--muted);font-size:13px;text-align:center;margin-top:8px;line-height:1.5;}
+  .pending-milk{background:#fffbeb;border:2px solid var(--milk);border-radius:14px;
+    padding:14px;margin-top:14px;font-size:16px;line-height:1.65;font-weight:700;}
+  .pending-milk .cancel-pending{margin-top:10px;min-height:44px;padding:8px 18px;font-size:15px;
+    font-weight:700;background:#fff;color:var(--err);border:1.5px solid var(--due-line);border-radius:12px;}
+  .finish-label{font-size:15px;font-weight:800;margin-top:16px;}
   .big-btn.ghost{background:#fff;color:var(--ink);border:1.5px solid var(--line);}
   .big-btn.full{grid-column:1/-1;}
   .check-row{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:16px;font-weight:600;
@@ -273,7 +282,7 @@ var KIND_ICON = { milk: "🍼", diaper: "🧷", pump: "🤱" };
 var STOOL_LABEL = { yellow: "黃色", green: "綠色", white: "白色" };
 
 var token = localStorage.getItem(TOKEN_KEY) || "";
-var data = { settings: Object.assign({}, DEFAULT_SETTINGS), events: [] };
+var data = { settings: Object.assign({}, DEFAULT_SETTINGS), events: [], pendingMilk: null };
 var currentSha = null;
 var loaded = false;
 var busy = false;
@@ -359,7 +368,15 @@ function normalizeData(raw) {
   var events = Array.isArray(d.events) ? d.events.filter(function (e) {
     return e && KIND_LABEL[e.kind] && e.occurredAt && !isNaN(Date.parse(e.occurredAt));
   }) : [];
-  return { settings: s, events: events };
+  var pending = null;
+  if (d.pendingMilk && d.pendingMilk.startedAt && !isNaN(Date.parse(d.pendingMilk.startedAt))) {
+    pending = {
+      startedAt: new Date(d.pendingMilk.startedAt).toISOString(),
+      recorder: (d.pendingMilk.recorder === "dad" || d.pendingMilk.recorder === "mom")
+        ? d.pendingMilk.recorder : null
+    };
+  }
+  return { settings: s, events: events, pendingMilk: pending };
 }
 function apiHeaders() {
   return {
@@ -515,6 +532,20 @@ function intervalMin(kind) {
   return data.settings.pumpIntervalMin;
 }
 function dueInfo(kind, now) {
+  /* 喝奶進行中：下一餐從「開始喝的時間」往後算，不是喝完才算 */
+  if (kind === "milk" && data.pendingMilk) {
+    var pStart = Date.parse(data.pendingMilk.startedAt);
+    var pDueAt = new Date(pStart + intervalMin(kind) * 60000);
+    var pDiffMs = pDueAt.getTime() - now.getTime();
+    return {
+      last: { id: "pending-" + data.pendingMilk.startedAt, kind: "milk",
+              occurredAt: data.pendingMilk.startedAt, amountMl: null,
+              recorder: data.pendingMilk.recorder },
+      dueAt: pDueAt, diffMs: pDiffMs,
+      stage: pDiffMs <= 0 ? "due" : (pDiffMs <= 10 * 60000 ? "pre" : null),
+      pending: true
+    };
+  }
   var last = lastEvent(kind);
   if (!last) return { last: null, dueAt: null, diffMs: null, stage: null };
   var dueAt = new Date(Date.parse(last.occurredAt) + intervalMin(kind) * 60000);
@@ -639,6 +670,7 @@ function mealSlotsHtml() {
 }
 function renderMilkCard() {
   var bottle = data.settings.milkBottleMl;
+  var pending = data.pendingMilk;
   var todayCount = todayEvents("milk").length;
   var mealLine = todayCount >= 6
     ? "今日已打卡 <b>" + todayCount + " / 6</b> 餐（已達六餐）"
@@ -648,20 +680,73 @@ function renderMilkCard() {
     return '<button class="big-btn milk" type="button" data-milk-remain="' + remain + '">' +
       "剩 " + remain + " ml<small>喝了 " + drank + " ml</small></button>";
   }).join("");
+  var topHtml, actionHtml;
+  if (pending) {
+    var startAt = new Date(pending.startedAt);
+    var nextAt = new Date(startAt.getTime() + data.settings.milkIntervalMin * 60000);
+    var info = dueInfo("milk", new Date());
+    topHtml =
+      '<div class="countdown" data-countdown="milk">' + fmtCountdown(info.diffMs) + '</div>' +
+      '<div class="meta">下一餐預計：<b data-dueat="milk">' + esc(fmtDateTime(nextAt)) + '</b></div>';
+    actionHtml =
+      '<div class="pending-milk">🍼 喝奶中・開始於 <b>' + esc(fmtDateTime(startAt)) + '</b>' +
+      recorderBadgeHtml({ recorder: pending.recorder }) +
+      '<br>下一餐預計 <b>' + esc(fmtDateTime(nextAt)) + '</b>（開始＋' +
+      (data.settings.milkIntervalMin / 60) + ' 小時）' +
+      '<br><button class="cancel-pending" type="button" id="cancelPendingMilkBtn">取消（誤按）</button></div>' +
+      '<div class="finish-label">喝完選剩下多少：</div>' +
+      '<div class="btn-grid">' + buttons + "</div>";
+  } else {
+    topHtml = cardMetaHtml("milk");
+    actionHtml =
+      '<button class="start-milk-btn" type="button" id="startMilkBtn">🍼 開始喝奶</button>' +
+      '<div class="milk-hint">開始喝就先按這顆，下一餐從開始時間往後 ' +
+      (data.settings.milkIntervalMin / 60) + ' 小時算</div>' +
+      '<div class="finish-label">忘記先按開始？直接選剩下多少打卡：</div>' +
+      '<div class="btn-grid">' + buttons + "</div>";
+  }
   $("card-milk").innerHTML =
     '<div class="card-head"><span class="dot milk"></span><h2>🍼 喝奶</h2></div>' +
-    cardMetaHtml("milk") +
+    topHtml +
     '<div class="meta" style="margin-top:6px;">' + mealLine + '<br>一天六餐・間隔 ' +
       (data.settings.milkIntervalMin / 60) + ' 小時・泡奶 ' + bottle + ' ml</div>' +
     mealSlotsHtml() +
-    '<div class="btn-grid">' + buttons + "</div>";
+    actionHtml;
+  var startBtn = $("startMilkBtn");
+  if (startBtn) startBtn.addEventListener("click", function () {
+    var startedAt = new Date().toISOString();
+    var who = recorder || null;
+    mutate(function (d) {
+      if (d.pendingMilk) return false; /* 另一台裝置已先按開始 */
+      d.pendingMilk = { startedAt: startedAt, recorder: who };
+    }, "寶寶開始喝奶", "🍼 已記開始時間 " + fmtTime(new Date(startedAt)) + "，下一餐從現在往後算");
+  });
+  var cancelBtn = $("cancelPendingMilkBtn");
+  if (cancelBtn) cancelBtn.addEventListener("click", function () {
+    if (!window.confirm("確定取消這次喝奶開始記錄嗎？不會建立喝奶紀錄。")) return;
+    mutate(function (d) {
+      if (!d.pendingMilk) return false;
+      d.pendingMilk = null;
+    }, "取消喝奶開始記錄", "已取消開始記錄");
+  });
   Array.prototype.forEach.call($("card-milk").querySelectorAll("[data-milk-remain]"), function (btn) {
     btn.addEventListener("click", function () {
       var remain = Number(btn.getAttribute("data-milk-remain"));
-      var drank = Math.max(0, data.settings.milkBottleMl - remain);
+      var hadPending = !!data.pendingMilk;
       mutate(function (d) {
-        addEvent(d, { kind: "milk", amountMl: drank });
-      }, "寶寶喝奶打卡", "🍼 已記錄喝奶 " + drank + " ml，重新倒數");
+        var drank = Math.max(0, d.settings.milkBottleMl - remain);
+        if (hadPending) {
+          if (!d.pendingMilk) return false; /* 另一台裝置已完成或取消，避免重複記錄 */
+          addEvent(d, {
+            kind: "milk", amountMl: drank,
+            occurredAt: d.pendingMilk.startedAt,
+            recorder: d.pendingMilk.recorder || recorder || null
+          });
+          d.pendingMilk = null;
+        } else {
+          addEvent(d, { kind: "milk", amountMl: drank });
+        }
+      }, "寶寶喝奶打卡", "🍼 已記錄喝奶，下一餐從開始時間往後算");
     });
   });
 }
