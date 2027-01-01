@@ -264,6 +264,7 @@
         <input id="setBottle" type="number" inputmode="numeric" min="1" step="1">
       </div>
     </div>
+    <div id="formulaSettings"></div>
     <button class="btn primary" id="saveSettingsBtn" type="button">儲存設定</button>
   </details>
 
@@ -659,6 +660,7 @@ function render() {
   renderPumpCard();
   ["milk", "diaper", "pump"].forEach(renderColumn);
   if (!settingsDirty) fillSettings();
+  renderFormulaSettings();
   tick();
 }
 function cardMetaHtml(kind) {
@@ -717,6 +719,38 @@ function milkFormulaHtml() {
     esc((Number(weightG) / 1000).toFixed(3)) + '</b> kg</span></div>' +
     '<div class="formula-result" id="formulaResult">' + formulaResultHtml(Number(weightG) || 0) + "</div></div>";
 }
+function renderFormulaSettings() {
+  var box = $("formulaSettings");
+  if (!box) return;
+  if (document.activeElement && document.activeElement.id === "weightInput") return;
+  box.innerHTML = milkFormulaHtml();
+  var weightInput = $("weightInput");
+  if (weightInput) {
+    weightInput.addEventListener("input", function (e) {
+      var v = Number(e.target.value);
+      weightDraft = e.target.value;
+      if (isFinite(v) && v > 0) {
+        $("weightKg").textContent = (v / 1000).toFixed(3);
+        $("formulaResult").innerHTML = formulaResultHtml(v);
+      }
+    });
+    weightInput.addEventListener("change", function (e) {
+      var v = Math.round(Number(e.target.value));
+      if (!isFinite(v) || v < 500 || v > 15000) {
+        toast("請輸入正確體重（公克），例如 2760");
+        weightDraft = null;
+        render();
+        return;
+      }
+      if (v === data.settings.babyWeightG) { weightDraft = null; return; }
+      mutate(function (d) {
+        d.settings.babyWeightG = v;
+      }, "更新寶寶體重 " + v + "g", "🧮 體重已更新為 " + v + " g（" + (v / 1000).toFixed(3) + " kg）").then(function (ok) {
+        if (ok) { weightDraft = null; render(); }
+      });
+    });
+  }
+}
 function renderMilkCard() {
   var bottle = data.settings.milkBottleMl;
   var pending = data.pendingMilk;
@@ -759,34 +793,7 @@ function renderMilkCard() {
     '<div class="meta" style="margin-top:6px;">' + mealLine + '<br>一天六餐・間隔 ' +
       (data.settings.milkIntervalMin / 60) + ' 小時・泡奶 ' + bottle + ' ml</div>' +
     recentThreeHtml("milk") +
-    actionHtml +
-    milkFormulaHtml();
-  var weightInput = $("weightInput");
-  if (weightInput) {
-    weightInput.addEventListener("input", function (e) {
-      var v = Number(e.target.value);
-      weightDraft = e.target.value;
-      if (isFinite(v) && v > 0) {
-        $("weightKg").textContent = (v / 1000).toFixed(3);
-        $("formulaResult").innerHTML = formulaResultHtml(v);
-      }
-    });
-    weightInput.addEventListener("change", function (e) {
-      var v = Math.round(Number(e.target.value));
-      if (!isFinite(v) || v < 500 || v > 15000) {
-        toast("請輸入正確體重（公克），例如 2760");
-        weightDraft = null;
-        render();
-        return;
-      }
-      if (v === data.settings.babyWeightG) { weightDraft = null; return; }
-      mutate(function (d) {
-        d.settings.babyWeightG = v;
-      }, "更新寶寶體重 " + v + "g", "🧮 體重已更新為 " + v + " g（" + (v / 1000).toFixed(3) + " kg）").then(function (ok) {
-        if (ok) { weightDraft = null; render(); }
-      });
-    });
-  }
+    actionHtml;
   var startBtn = $("startMilkBtn");
   if (startBtn) startBtn.addEventListener("click", function () {
     var startedAt = new Date().toISOString();
