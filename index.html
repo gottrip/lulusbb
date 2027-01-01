@@ -629,6 +629,17 @@ function fmtCountdown(diffMs) {
   var core = h > 0 ? (h + ":" + pad(m) + ":" + pad(s)) : (pad(m) + ":" + pad(s));
   return overdue ? ("已到期 " + core) : core;
 }
+function stoolBreakdown(events) {
+  var poops = events.filter(function (e) { return e.diaperType === "poop"; });
+  if (!poops.length) return "";
+  var parts = ["yellow", "green", "white"].map(function (c) {
+    var n = poops.filter(function (e) { return e.stoolColor === c; }).length;
+    return STOOL_LABEL[c] + " " + n;
+  });
+  var unknown = poops.filter(function (e) { return !STOOL_LABEL[e.stoolColor]; }).length;
+  if (unknown) parts.push("未選顏色 " + unknown);
+  return "（" + parts.join("・") + "）";
+}
 function eventText(e) {
   if (e.kind === "milk") return "喝了 " + (e.amountMl != null ? e.amountMl : "?") + " ml";
   if (e.kind === "pump") return "擠奶 " + (e.amountMl != null ? e.amountMl : "?") + " ml";
@@ -873,7 +884,7 @@ function renderDiaperCard() {
     '<div class="meta" style="margin-top:6px;">換完倒數 ' + (data.settings.diaperIntervalMin / 60) + ' 小時，中間替換重新倒數</div>' +
     recentThreeHtml("diaper") +
     '<div class="today-stats">今日（日曆天）統計：尿尿 <b>' + todayPee + '</b> 次・大便 <b>' +
-      todayPoop + '</b> 次・共換尿布 <b>' + todayDiaper.length + '</b> 次</div>' +
+      todayPoop + '</b> 次' + esc(stoolBreakdown(todayDiaper)) + '・共換尿布 <b>' + todayDiaper.length + '</b> 次</div>' +
     '<div class="btn-grid">' +
       '<button class="big-btn pee" type="button" id="diaperPeeBtn">純尿尿</button>' +
       '<button class="big-btn ghost" type="button" id="diaperDryBtn">乾的</button>' +
@@ -1042,7 +1053,7 @@ function summaryHtml(kind) {
   } else {
     var pee = today.filter(function (e) { return e.diaperType === "pee" || e.alsoPee; }).length;
     var poop = today.filter(function (e) { return e.diaperType === "poop"; }).length;
-    lines.push(label + "換尿布 <b>" + today.length + "</b> 次・尿尿 <b>" + pee + "</b>・大便 <b>" + poop + "</b>");
+    lines.push(label + "換尿布 <b>" + today.length + "</b> 次・尿尿 <b>" + pee + "</b>・大便 <b>" + poop + "</b>" + esc(stoolBreakdown(today)));
   }
   var dadN = today.filter(function (e) { return e.recorder === "dad"; }).length;
   var momN = today.filter(function (e) { return e.recorder === "mom"; }).length;
