@@ -98,6 +98,8 @@
   .recent-box.now{border-color:var(--milk);background:#fffbeb;box-shadow:0 0 0 2px #fde68a;}
   .recent-box.now.diaper-now{border-color:var(--diaper);background:#f0fdfa;box-shadow:0 0 0 2px #99f6e4;}
   .recent-box .now-clock{font-size:20px;font-weight:900;font-variant-numeric:tabular-nums;}
+  .recent-box.future{border-style:dashed;background:#fffdf7;color:var(--muted);}
+  .recent-box.future b{color:var(--ink);}
   .today-stats{margin-top:10px;background:#f0fdfa;border:1.5px solid #99f6e4;border-radius:12px;
     padding:10px 12px;font-size:15px;font-weight:700;line-height:1.6;}
   .pump-records{margin-top:16px;}
@@ -739,6 +741,20 @@ function recentThreeHtml(kind) {
     '<span class="slot-main"><span class="now-clock" data-now-clock>' +
     fmtTime(now) + ":" + pad(now.getSeconds()) + "</span>" +
     '<br><span class="slot-plan">' + nextLine + "</span></span></div>";
+  if (kind === "milk") {
+    var futureLabels = ["下一次", "下下次", "下下下次"];
+    for (var fi = 0; fi < 3; fi++) {
+      var futureAt = info.dueAt
+        ? new Date(info.dueAt.getTime() + fi * intervalMin("milk") * 60000) : null;
+      boxes += '<div class="recent-box future">' +
+        '<span class="slot-no">' + futureLabels[fi] + "</span>" +
+        '<span class="slot-main">' +
+        (futureAt
+          ? "預計 <b>" + esc(fmtDateTime(futureAt)) + "</b>"
+          : '<span class="slot-plan">待第一餐打卡後排定</span>') +
+        "</span></div>";
+    }
+  }
   return '<div class="recent-three">' + boxes + "</div>";
 }
 function formulaResultHtml(weightG) {
