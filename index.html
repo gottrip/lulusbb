@@ -103,6 +103,14 @@
   .pump-records{margin-top:16px;}
   .pump-records-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;}
   .pump-records-head h3{margin:0;font-size:16px;}
+  .formula-box{margin-top:16px;background:#fffbeb;border:1.5px solid #fde68a;border-radius:14px;padding:12px;}
+  .formula-box h3{margin:0 0 10px;font-size:16px;}
+  .formula-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:15px;font-weight:700;}
+  .formula-row input{width:110px;min-height:48px;font-size:20px;font-weight:900;text-align:center;
+    border:1.5px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);
+    font-variant-numeric:tabular-nums;box-sizing:border-box;}
+  .formula-result{margin-top:10px;font-size:15px;line-height:1.7;font-variant-numeric:tabular-nums;}
+  .formula-result b{color:#b45309;}
   .big-btn.pump{background:var(--pump);}
   .start-milk-btn{width:100%;min-height:68px;margin-top:14px;font-size:21px;font-weight:900;
     color:#fff;background:var(--milk);border-radius:16px;padding:12px;box-shadow:0 4px 14px rgba(245,158,11,.35);}
@@ -304,7 +312,7 @@ var TOKEN_KEY = "babyTrackerToken";
 var ALERT_KEY = "babyTrackerAlerts";
 var RECORDER_KEY = "babyTrackerRecorder";
 var RECORDER_LABEL = { dad: "爸爸", mom: "媽媽" };
-var DEFAULT_SETTINGS = { milkIntervalMin: 240, diaperIntervalMin: 180, pumpIntervalMin: 180, milkBottleMl: 80 };
+var DEFAULT_SETTINGS = { milkIntervalMin: 240, diaperIntervalMin: 180, pumpIntervalMin: 180, milkBottleMl: 80, babyWeightG: 2760 };
 var KIND_LABEL = { milk: "喝奶", diaper: "尿布", pump: "媽媽擠奶" };
 var KIND_ICON = { milk: "🍼", diaper: "🧷", pump: "🤱" };
 var STOOL_LABEL = { yellow: "黃色", green: "綠色", white: "白色" };
@@ -317,6 +325,7 @@ var busy = false;
 var pumpMl = 120;
 var pumpTimeValue = ""; /* 使用者手動選的擠奶時間（datetime-local 字串），空＝用現在時間 */
 var pumpTimeTouched = false;
+var weightDraft = null; /* 體重輸入中尚未儲存的值，避免自動同步重繪洗掉 */
 var alsoPeeChecked = false;
 var settingsDirty = false;
 var soundOn = false;
@@ -391,7 +400,7 @@ function decodeContent(b64) {
 function normalizeData(raw) {
   var d = (raw && typeof raw === "object") ? raw : {};
   var s = Object.assign({}, DEFAULT_SETTINGS, d.settings || {});
-  ["milkIntervalMin", "diaperIntervalMin", "pumpIntervalMin", "milkBottleMl"].forEach(function (k) {
+  ["milkIntervalMin", "diaperIntervalMin", "pumpIntervalMin", "milkBottleMl", "babyWeightG"].forEach(function (k) {
     var v = Number(s[k]);
     s[k] = (isFinite(v) && v > 0) ? v : DEFAULT_SETTINGS[k];
   });
@@ -691,6 +700,23 @@ function recentThreeHtml(kind) {
     '<br><span class="slot-plan">' + nextLine + "</span></span></div>";
   return '<div class="recent-three">' + boxes + "</div>";
 }
+function formulaResultHtml(weightG) {
+  var kg = weightG / 1000;
+  var low = kg * 150 / 6;
+  var high = kg * 180 / 6;
+  return esc(kg.toFixed(3)) + " × 150 ÷ 6 = <b>" + low.toFixed(1) + " ml</b><br>" +
+    esc(kg.toFixed(3)) + " × 180 ÷ 6 = <b>" + high.toFixed(1) + " ml</b><br>" +
+    "建議每餐約 <b>" + Math.round(low) + "～" + Math.round(high) + " ml</b>（一天六餐）";
+}
+function milkFormulaHtml() {
+  var weightG = weightDraft != null ? weightDraft : data.settings.babyWeightG;
+  return '<div class="formula-box"><h3>🧮 奶量公式</h3>' +
+    '<div class="formula-row"><label for="weightInput">現在體重</label>' +
+    '<input id="weightInput" type="number" inputmode="numeric" min="500" max="15000" step="1" value="' +
+    esc(weightG) + '"><span>g</span><span>= <b id="weightKg">' +
+    esc((Number(weightG) / 1000).toFixed(3)) + '</b> kg</span></div>' +
+    '<div class="formula-result" id="formulaResult">' + formulaResultHtml(Number(weightG) || 0) + "</div></div>";
+}
 function renderMilkCard() {
   var bottle = data.settings.milkBottleMl;
   var pending = data.pendingMilk;
@@ -733,7 +759,34 @@ function renderMilkCard() {
     '<div class="meta" style="margin-top:6px;">' + mealLine + '<br>一天六餐・間隔 ' +
       (data.settings.milkIntervalMin / 60) + ' 小時・泡奶 ' + bottle + ' ml</div>' +
     recentThreeHtml("milk") +
-    actionHtml;
+    actionHtml +
+    milkFormulaHtml();
+  var weightInput = $("weightInput");
+  if (weightInput) {
+    weightInput.addEventListener("input", function (e) {
+      var v = Number(e.target.value);
+      weightDraft = e.target.value;
+      if (isFinite(v) && v > 0) {
+        $("weightKg").textContent = (v / 1000).toFixed(3);
+        $("formulaResult").innerHTML = formulaResultHtml(v);
+      }
+    });
+    weightInput.addEventListener("change", function (e) {
+      var v = Math.round(Number(e.target.value));
+      if (!isFinite(v) || v < 500 || v > 15000) {
+        toast("請輸入正確體重（公克），例如 2760");
+        weightDraft = null;
+        render();
+        return;
+      }
+      if (v === data.settings.babyWeightG) { weightDraft = null; return; }
+      mutate(function (d) {
+        d.settings.babyWeightG = v;
+      }, "更新寶寶體重 " + v + "g", "🧮 體重已更新為 " + v + " g（" + (v / 1000).toFixed(3) + " kg）").then(function (ok) {
+        if (ok) { weightDraft = null; render(); }
+      });
+    });
+  }
   var startBtn = $("startMilkBtn");
   if (startBtn) startBtn.addEventListener("click", function () {
     var startedAt = new Date().toISOString();
