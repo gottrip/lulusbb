@@ -30,6 +30,23 @@
   .btn:active{transform:scale(.98);}
   .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;}
   .btn.sound-on{background:var(--ok);border-color:var(--ok);color:#fff;}
+  .recorder-bar{background:#fff;border:1.5px solid var(--line);border-radius:var(--radius);
+    padding:12px 14px;margin-top:10px;box-shadow:var(--shadow);}
+  .recorder-bar .rec-q{font-size:16px;font-weight:800;margin-bottom:10px;}
+  .recorder-bar .rec-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .rec-btn{min-height:56px;font-size:18px;font-weight:800;border-radius:14px;color:#fff;}
+  .rec-btn.dad{background:#2563eb;} .rec-btn.mom{background:#ec4899;}
+  .rec-btn:active{transform:scale(.98);}
+  .recorder-bar .rec-now{display:flex;align-items:center;justify-content:space-between;gap:10px;
+    font-size:15px;font-weight:700;}
+  .recorder-bar .rec-now .who{font-size:17px;font-weight:800;}
+  .recorder-bar .rec-switch{min-height:44px;padding:8px 16px;font-size:15px;font-weight:700;
+    background:#fdf1e7;color:var(--accent-dark);border:1.5px solid var(--line);border-radius:12px;}
+  .rec-badge{display:inline-block;font-size:12px;font-weight:800;border-radius:999px;
+    padding:2px 9px;margin-left:6px;vertical-align:2px;white-space:nowrap;}
+  .rec-badge.dad{background:#dbeafe;color:#1d4ed8;}
+  .rec-badge.mom{background:#fce7f3;color:#be185d;}
+  .rec-badge.none{background:#f3f4f6;color:#6b7280;}
   .status{font-size:13px;color:var(--muted);margin:8px 2px 0;min-height:18px;}
   .banner{display:none;border-radius:12px;padding:12px 14px;margin:10px 0;font-size:15px;line-height:1.5;}
   .banner.show{display:block;}
@@ -163,6 +180,7 @@
     <button class="btn" id="changeTokenBtn" type="button">更換金鑰</button>
   </div>
 </div>
+<div class="recorder-bar" id="recorderBar"></div>
 <div class="status" id="statusLine">載入中…</div>
 <div class="banner error" id="errorBanner" role="alert"></div>
 <div class="banner warn" id="warnBanner" role="alert"></div>
@@ -247,6 +265,8 @@
 var API_URL = "https://api.github.com/repos/gottrip/lulusbb-data/contents/data.json";
 var TOKEN_KEY = "babyTrackerToken";
 var ALERT_KEY = "babyTrackerAlerts";
+var RECORDER_KEY = "babyTrackerRecorder";
+var RECORDER_LABEL = { dad: "爸爸", mom: "媽媽" };
 var DEFAULT_SETTINGS = { milkIntervalMin: 240, diaperIntervalMin: 180, pumpIntervalMin: 180, milkBottleMl: 80 };
 var KIND_LABEL = { milk: "喝奶", diaper: "尿布", pump: "媽媽擠奶" };
 var KIND_ICON = { milk: "🍼", diaper: "🧷", pump: "🤱" };
@@ -262,6 +282,9 @@ var alsoPeeChecked = false;
 var settingsDirty = false;
 var soundOn = false;
 var audioCtx = null;
+var recorder = localStorage.getItem(RECORDER_KEY);
+if (recorder !== "dad" && recorder !== "mom") recorder = null;
+var recorderPicking = false;
 var editing = null; /* {kind, id|null} id=null 表示補登 */
 var toastTimer = null;
 
@@ -466,6 +489,7 @@ function addEvent(d, fields) {
     diaperType: fields.diaperType || null,
     stoolColor: fields.stoolColor || null,
     note: fields.note || "",
+    recorder: fields.recorder !== undefined ? fields.recorder : (recorder || null),
     occurredAt: fields.occurredAt || new Date().toISOString()
   };
   if (fields.alsoPee) ev.alsoPee = true;
@@ -518,8 +542,48 @@ function eventText(e) {
   return "尿布";
 }
 
+/* ============ 記錄者（爸爸／媽媽） ============ */
+function recorderLabel(v) { return RECORDER_LABEL[v] || "未標記"; }
+function recorderBadgeHtml(e) {
+  var v = e && (e.recorder === "dad" || e.recorder === "mom") ? e.recorder : null;
+  return '<span class="rec-badge ' + (v || "none") + '">' + recorderLabel(v) + "</span>";
+}
+function renderRecorderBar() {
+  var bar = $("recorderBar");
+  if (!bar) return;
+  if (!recorder || recorderPicking) {
+    bar.innerHTML =
+      '<div class="rec-q">這台裝置是誰在用？</div>' +
+      '<div class="rec-btns">' +
+      '<button class="rec-btn dad" type="button" data-recorder="dad">👨 爸爸</button>' +
+      '<button class="rec-btn mom" type="button" data-recorder="mom">👩 媽媽</button>' +
+      "</div>" +
+      (recorder ? '<div style="margin-top:10px;text-align:right;"><button class="rec-switch" type="button" id="recCancelBtn">取消</button></div>' : "");
+    Array.prototype.forEach.call(bar.querySelectorAll("[data-recorder]"), function (btn) {
+      btn.addEventListener("click", function () { setRecorder(btn.getAttribute("data-recorder")); });
+    });
+    var cancel = $("recCancelBtn");
+    if (cancel) cancel.addEventListener("click", function () { recorderPicking = false; renderRecorderBar(); });
+  } else {
+    bar.innerHTML =
+      '<div class="rec-now"><span>目前記錄者：<span class="who">' +
+      (recorder === "dad" ? "👨 爸爸" : "👩 媽媽") + '</span></span>' +
+      '<button class="rec-switch" type="button" id="recSwitchBtn">切換</button></div>';
+    $("recSwitchBtn").addEventListener("click", function () { recorderPicking = true; renderRecorderBar(); });
+  }
+}
+function setRecorder(v) {
+  if (v !== "dad" && v !== "mom") return;
+  recorder = v;
+  recorderPicking = false;
+  localStorage.setItem(RECORDER_KEY, v);
+  renderRecorderBar();
+  toast("這台裝置記錄者設為「" + RECORDER_LABEL[v] + "」，之後打卡自動標記");
+}
+
 /* ============ 畫面渲染 ============ */
 function render() {
+  renderRecorderBar();
   renderMilkCard();
   renderDiaperCard();
   renderPumpCard();
@@ -534,7 +598,7 @@ function cardMetaHtml(kind) {
       '<div class="meta">尚未記錄，第一次打卡後開始倒數。</div>';
   }
   return '<div class="countdown" data-countdown="' + kind + '">' + fmtCountdown(info.diffMs) + '</div>' +
-    '<div class="meta">上次：<b>' + esc(fmtDateTime(new Date(info.last.occurredAt))) + '</b>・' + esc(eventText(info.last)) + '<br>' +
+    '<div class="meta">上次：<b>' + esc(fmtDateTime(new Date(info.last.occurredAt))) + '</b>・' + esc(eventText(info.last)) + recorderBadgeHtml(info.last) + '<br>' +
     '下次：<b data-dueat="' + kind + '">' + esc(fmtDateTime(info.dueAt)) + '</b></div>';
 }
 function mealSlotsHtml() {
@@ -553,7 +617,8 @@ function mealSlotsHtml() {
       '<span class="slot-main">' +
       (done
         ? "<b>" + esc(fmtTime(new Date(done.occurredAt))) + "</b>・喝了 <b>" +
-          (done.amountMl != null ? done.amountMl : "?") + ' ml</b><br><span class="slot-plan">預計 ' +
+          (done.amountMl != null ? done.amountMl : "?") + " ml</b>・" + recorderLabel(done.recorder) + "餵" +
+          '<br><span class="slot-plan">預計 ' +
           esc(fmtDateTime(planned)) + "</span>"
         : "<b>預計 " + esc(fmtDateTime(planned)) + "</b>" +
           (todayAsc.length ? "" : '<br><span class="slot-plan">待第一餐打卡後重新排定</span>')) +
@@ -566,7 +631,7 @@ function mealSlotsHtml() {
   if (todayAsc.length > 6) {
     var extra = todayAsc.slice(6).map(function (e, idx) {
       return "第 " + (7 + idx) + " 餐 " + fmtTime(new Date(e.occurredAt)) + "・喝了 " +
-        (e.amountMl != null ? e.amountMl : "?") + " ml";
+        (e.amountMl != null ? e.amountMl : "?") + " ml・" + recorderLabel(e.recorder) + "餵";
     }).join("；");
     html += '<div class="meal-extra">今日超過六餐的額外記錄：' + esc(extra) + "</div>";
   }
@@ -690,6 +755,9 @@ function summaryHtml(kind) {
     var poop = today.filter(function (e) { return e.diaperType === "poop"; }).length;
     lines.push("今日換尿布 <b>" + today.length + "</b> 次・尿尿 <b>" + pee + "</b>・大便 <b>" + poop + "</b>");
   }
+  var dadN = today.filter(function (e) { return e.recorder === "dad"; }).length;
+  var momN = today.filter(function (e) { return e.recorder === "mom"; }).length;
+  lines.push("今日記錄：爸爸 <b>" + dadN + "</b> 筆・媽媽 <b>" + momN + "</b> 筆");
   lines.push(last
     ? '<span class="muted">上次：' + esc(fmtDateTime(new Date(last.occurredAt))) + "・" + esc(eventText(last)) + "</span>"
     : '<span class="muted">尚無紀錄</span>');
@@ -700,7 +768,7 @@ function renderColumn(kind) {
   var items = list.length ? list.map(function (e) {
     var d = new Date(e.occurredAt);
     return '<button class="event" type="button" data-edit-kind="' + kind + '" data-edit-id="' + e.id + '">' +
-      '<span class="what">' + esc(eventText(e)) +
+      '<span class="what">' + esc(eventText(e)) + recorderBadgeHtml(e) +
       (e.note ? '<span class="note">' + esc(e.note) + "</span>" : "") + "</span>" +
       '<span class="when">' + esc(fmtDateTime(d)) + "</span></button>";
   }).join("") : '<div class="empty">還沒有紀錄</div>';
@@ -827,6 +895,13 @@ function openEditor(kind, id) {
       '<label class="check-row" id="editAlsoPeeRow"><input type="checkbox" id="editAlsoPee"' +
         (ev && ev.alsoPee ? " checked" : "") + ">同時有尿尿</label>";
   }
+  var recVal = ev ? (ev.recorder === "dad" || ev.recorder === "mom" ? ev.recorder : "") : (recorder || "");
+  html += '<div class="field"><label for="editRecorder">記錄者</label>' +
+    '<select id="editRecorder">' +
+      '<option value="dad"' + (recVal === "dad" ? " selected" : "") + ">爸爸</option>" +
+      '<option value="mom"' + (recVal === "mom" ? " selected" : "") + ">媽媽</option>" +
+      '<option value=""' + (recVal === "" ? " selected" : "") + ">未標記</option>" +
+    "</select></div>";
   html += '<div class="field"><label for="editNote">備註（可留空）</label>' +
     '<input id="editNote" type="text" value="' + esc(ev ? ev.note : "") + '" placeholder="例如：喝得很順"></div>';
   $("editFields").innerHTML = html;
@@ -853,6 +928,7 @@ function collectEditorFields() {
     kind: editing.kind,
     occurredAt: when.toISOString(),
     note: $("editNote").value.trim(),
+    recorder: $("editRecorder").value || null,
     amountMl: null, diaperType: null, stoolColor: null, alsoPee: false
   };
   if (editing.kind === "milk" || editing.kind === "pump") {
@@ -884,6 +960,7 @@ function saveEditor() {
       ev.diaperType = fields.diaperType;
       ev.stoolColor = fields.stoolColor;
       ev.note = fields.note;
+      ev.recorder = fields.recorder;
       ev.occurredAt = fields.occurredAt;
       if (fields.alsoPee) ev.alsoPee = true; else delete ev.alsoPee;
     }
@@ -969,6 +1046,7 @@ $("editOverlay").addEventListener("click", function (e) {
   if (e.target === $("editOverlay")) closeEditor();
 });
 
+renderRecorderBar();
 loadData();
 setInterval(tick, 1000);
 setInterval(function () {
