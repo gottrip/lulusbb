@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>寶寶喝奶、尿布與擠奶記錄</title>
+<style>
+  :root{
+    --bg:#fff8f0; --card:#ffffff; --ink:#3d2c29; --muted:#8a736c;
+    --line:#f0ded2; --accent:#e8833a; --accent-dark:#c96a24;
+    --milk:#f59e0b; --diaper:#0ea5a4; --pump:#ec4899;
+    --warn-bg:#fff3cd; --warn-line:#f5c542; --due-bg:#ffe1e1; --due-line:#ef4444;
+    --ok:#16a34a; --err:#dc2626; --radius:18px;
+    --shadow:0 2px 10px rgba(120,72,20,.08);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Microsoft JhengHei",sans-serif;
+    overflow-x:hidden;}
+  body{padding:14px 14px 40px;max-width:1200px;margin:0 auto;}
+  h1{font-size:22px;margin:4px 0 2px;}
+  h2{font-size:18px;margin:0;}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 10px;}
+  .topbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;}
+  .top-actions{display:flex;flex-wrap:wrap;gap:8px;}
+  button{font:inherit;cursor:pointer;border:none;border-radius:12px;}
+  button:disabled{opacity:.55;cursor:default;}
+  .btn{background:#fff;border:1.5px solid var(--line);color:var(--ink);
+    padding:10px 14px;font-size:15px;font-weight:600;min-height:46px;}
+  .btn:active{transform:scale(.98);}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;}
+  .btn.sound-on{background:var(--ok);border-color:var(--ok);color:#fff;}
+  .status{font-size:13px;color:var(--muted);margin:8px 2px 0;min-height:18px;}
+  .banner{display:none;border-radius:12px;padding:12px 14px;margin:10px 0;font-size:15px;line-height:1.5;}
+  .banner.show{display:block;}
+  .banner.error{background:var(--due-bg);border:1.5px solid var(--due-line);color:#7f1d1d;}
+  .banner.warn{background:var(--warn-bg);border:1.5px solid var(--warn-line);color:#713f12;}
+
+  .cards{display:grid;grid-template-columns:1fr;gap:14px;margin-top:14px;}
+  @media(min-width:900px){.cards{grid-template-columns:repeat(3,minmax(0,1fr));}}
+  .card{background:var(--card);border:2px solid var(--line);border-radius:var(--radius);
+    padding:16px;box-shadow:var(--shadow);min-width:0;transition:background .3s,border-color .3s;}
+  .card.warn{background:var(--warn-bg);border-color:var(--warn-line);}
+  .card.due{background:var(--due-bg);border-color:var(--due-line);}
+  .card-head{display:flex;align-items:center;gap:8px;margin-bottom:6px;}
+  .dot{width:14px;height:14px;border-radius:50%;flex:none;}
+  .dot.milk{background:var(--milk);} .dot.diaper{background:var(--diaper);} .dot.pump{background:var(--pump);}
+  .countdown{font-size:30px;font-weight:800;letter-spacing:.5px;margin:6px 0 2px;font-variant-numeric:tabular-nums;}
+  .card.due .countdown{color:var(--err);}
+  .card.warn .countdown{color:#b45309;}
+  .meta{color:var(--muted);font-size:14px;line-height:1.6;}
+  .meta b{color:var(--ink);}
+  .btn-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px;}
+  .big-btn{min-height:58px;font-size:17px;font-weight:700;color:#fff;border-radius:14px;padding:10px 6px;line-height:1.35;}
+  .big-btn small{display:block;font-size:13px;font-weight:600;opacity:.92;}
+  .big-btn:active{transform:scale(.98);}
+  .big-btn.milk{background:var(--milk);} .big-btn.diaper{background:var(--diaper);}
+  .big-btn.pump{background:var(--pump);}
+  .big-btn.ghost{background:#fff;color:var(--ink);border:1.5px solid var(--line);}
+  .big-btn.full{grid-column:1/-1;}
+  .check-row{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:16px;font-weight:600;
+    background:#fdf1e7;border-radius:12px;padding:12px;}
+  .check-row input{width:24px;height:24px;accent-color:var(--diaper);flex:none;}
+  .pump-row{display:flex;align-items:stretch;gap:10px;margin-top:14px;}
+  .step-btn{width:58px;min-height:58px;font-size:26px;font-weight:800;background:#fdf1e7;color:var(--pump);
+    border:1.5px solid #fbcfe8;border-radius:14px;flex:none;}
+  .pump-input-wrap{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:6px;
+    border:1.5px solid var(--line);border-radius:14px;background:#fff;padding:4px 8px;}
+  .pump-input-wrap input{width:90px;max-width:100%;font-size:26px;font-weight:800;text-align:center;
+    border:none;outline:none;color:var(--ink);background:transparent;font-variant-numeric:tabular-nums;}
+  .pump-input-wrap span{color:var(--muted);font-weight:700;}
+  .white-alert{background:var(--due-bg);border:1.5px solid var(--due-line);color:#7f1d1d;
+    border-radius:12px;padding:10px 12px;margin-top:12px;font-size:14px;line-height:1.55;font-weight:600;}
+
+  .section-title{margin:26px 0 10px;font-size:19px;}
+  .tabs{display:flex;gap:8px;margin-bottom:12px;}
+  .tab{flex:1;min-height:50px;font-size:16px;font-weight:700;background:#fff;
+    border:1.5px solid var(--line);color:var(--muted);border-radius:12px;padding:8px 4px;}
+  .tab.active{color:#fff;border-color:transparent;}
+  .tab.active[data-tab="milk"]{background:var(--milk);}
+  .tab.active[data-tab="diaper"]{background:var(--diaper);}
+  .tab.active[data-tab="pump"]{background:var(--pump);}
+  @media(min-width:900px){.tabs{display:none;}}
+  .history{display:grid;grid-template-columns:1fr;gap:14px;}
+  @media(min-width:900px){.history{grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;}}
+  .col{background:var(--card);border:1.5px solid var(--line);border-radius:var(--radius);
+    padding:14px;box-shadow:var(--shadow);min-width:0;display:none;}
+  .col.active{display:block;}
+  @media(min-width:900px){.col{display:block;}}
+  .col-head{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+  .col-head h3{margin:0;font-size:17px;display:flex;align-items:center;gap:8px;}
+  .summary{background:#fdf6ee;border-radius:12px;padding:10px 12px;margin:10px 0;
+    font-size:14px;line-height:1.65;color:var(--ink);}
+  .summary .muted{color:var(--muted);}
+  .backfill-btn{min-height:44px;padding:8px 14px;font-size:15px;font-weight:700;
+    background:#fdf1e7;color:var(--accent-dark);border:1.5px solid var(--line);}
+  .event-list{display:flex;flex-direction:column;gap:8px;}
+  .event{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;
+    text-align:left;background:#fff;border:1.5px solid var(--line);border-radius:12px;
+    padding:12px;min-height:54px;color:var(--ink);}
+  .event:active{background:#fdf6ee;}
+  .event .when{font-size:13px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums;}
+  .event .what{font-size:16px;font-weight:700;line-height:1.4;min-width:0;overflow-wrap:anywhere;}
+  .event .note{display:block;font-size:13px;font-weight:500;color:var(--muted);}
+  .empty{color:var(--muted);font-size:14px;padding:14px 4px;text-align:center;}
+
+  .settings{background:var(--card);border:1.5px solid var(--line);border-radius:var(--radius);
+    padding:16px;box-shadow:var(--shadow);margin-top:14px;}
+  .settings-grid{display:grid;grid-template-columns:1fr;gap:12px;margin-top:12px;}
+  @media(min-width:700px){.settings-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
+  .field label{display:block;font-size:14px;font-weight:700;margin-bottom:6px;}
+  .field .hint{font-size:12px;color:var(--muted);font-weight:500;}
+  .field input,.field select,.field textarea{width:100%;font:inherit;font-size:16px;padding:12px;
+    border:1.5px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);min-height:50px;}
+  .settings .btn{margin-top:14px;width:100%;}
+  @media(min-width:700px){.settings .btn{width:auto;padding-left:28px;padding-right:28px;}}
+
+  .overlay{position:fixed;inset:0;background:rgba(61,44,41,.55);display:none;
+    align-items:flex-end;justify-content:center;z-index:50;padding:0;}
+  .overlay.show{display:flex;}
+  @media(min-width:700px){.overlay{align-items:center;padding:20px;}}
+  .sheet{background:#fff;width:100%;max-width:520px;max-height:92vh;overflow-y:auto;
+    border-radius:20px 20px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));}
+  @media(min-width:700px){.sheet{border-radius:20px;}}
+  .sheet h2{margin-bottom:6px;}
+  .sheet p{line-height:1.65;color:var(--muted);font-size:14px;}
+  .sheet .field{margin-top:12px;}
+  .sheet-actions{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap;}
+  .sheet-actions .btn{flex:1;min-height:54px;font-size:16px;}
+  .btn.danger{background:#fff;border-color:var(--due-line);color:var(--err);}
+  .token-input{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px !important;}
+
+  .toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));
+    transform:translateX(-50%) translateY(20px);background:#3d2c29;color:#fff;
+    padding:13px 20px;border-radius:999px;font-size:15px;font-weight:700;opacity:0;
+    pointer-events:none;transition:.25s;z-index:60;max-width:92vw;text-align:center;}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+  .footer-note{color:var(--muted);font-size:12px;line-height:1.7;margin-top:22px;text-align:center;}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div>
+    <h1>🍼 寶寶記錄</h1>
+    <p class="sub">喝奶・尿布・媽媽擠奶，打卡後自動重新倒數</p>
+  </div>
+  <div class="top-actions">
+    <button class="btn" id="soundBtn" type="button">🔔 開啟鈴聲</button>
+    <button class="btn" id="refreshBtn" type="button">↻ 重新整理</button>
+    <button class="btn" id="changeTokenBtn" type="button">更換金鑰</button>
+  </div>
+</div>
+<div class="status" id="statusLine">載入中…</div>
+<div class="banner error" id="errorBanner" role="alert"></div>
+<div class="banner warn" id="warnBanner" role="alert"></div>
+
+<main id="app" hidden>
+  <section class="cards">
+    <article class="card" id="card-milk"></article>
+    <article class="card" id="card-diaper"></article>
+    <article class="card" id="card-pump"></article>
+  </section>
+
+  <h2 class="section-title">紀錄歷史</h2>
+  <div class="tabs" role="tablist">
+    <button class="tab active" type="button" data-tab="milk">🍼 喝奶</button>
+    <button class="tab" type="button" data-tab="diaper">🧷 尿布</button>
+    <button class="tab" type="button" data-tab="pump">🤱 擠奶</button>
+  </div>
+  <section class="history">
+    <div class="col active" id="col-milk"></div>
+    <div class="col" id="col-diaper"></div>
+    <div class="col" id="col-pump"></div>
+  </section>
+
+  <section class="settings">
+    <h2>⚙️ 設定</h2>
+    <div class="settings-grid">
+      <div class="field">
+        <label for="setMilkInterval">喝奶間隔（分鐘）<span class="hint">　預設 240＝4 小時</span></label>
+        <input id="setMilkInterval" type="number" inputmode="numeric" min="1" step="1">
+      </div>
+      <div class="field">
+        <label for="setDiaperInterval">尿布間隔（分鐘）<span class="hint">　預設 180＝3 小時</span></label>
+        <input id="setDiaperInterval" type="number" inputmode="numeric" min="1" step="1">
+      </div>
+      <div class="field">
+        <label for="setPumpInterval">擠奶間隔（分鐘）<span class="hint">　預設 180＝3 小時</span></label>
+        <input id="setPumpInterval" type="number" inputmode="numeric" min="1" step="1">
+      </div>
+      <div class="field">
+        <label for="setBottle">每餐泡奶量（ml）<span class="hint">　預設 80</span></label>
+        <input id="setBottle" type="number" inputmode="numeric" min="1" step="1">
+      </div>
+    </div>
+    <button class="btn primary" id="saveSettingsBtn" type="button">儲存設定</button>
+  </section>
+
+  <p class="footer-note">資料存在私人 GitHub repo（lulusbb-data），各裝置開啟同一網址即同步。<br>
+  點任一筆紀錄可修改或刪除；鈴聲需先按「開啟鈴聲」，頁面開著時才會響。</p>
+</main>
+
+<!-- 金鑰輸入 -->
+<div class="overlay" id="tokenOverlay">
+  <div class="sheet">
+    <h2>🔑 輸入金鑰</h2>
+    <p>第一次在這台裝置開啟，請貼上 GitHub fine-grained token
+       （只限 <b>lulusbb-data</b> repo、Contents 讀寫權限）。
+       金鑰只存在這台裝置的瀏覽器裡，不會上傳到其他地方。</p>
+    <div class="field">
+      <label for="tokenInput">GitHub Token</label>
+      <input class="token-input" id="tokenInput" type="password" autocomplete="off"
+             autocapitalize="none" spellcheck="false" placeholder="github_pat_…">
+    </div>
+    <div class="sheet-actions">
+      <button class="btn primary" id="saveTokenBtn" type="button">儲存並開始使用</button>
+    </div>
+  </div>
+</div>
+
+<!-- 修改／補登 -->
+<div class="overlay" id="editOverlay">
+  <div class="sheet">
+    <h2 id="editTitle">修改紀錄</h2>
+    <div id="editFields"></div>
+    <div class="sheet-actions">
+      <button class="btn danger" id="deleteEventBtn" type="button">刪除這筆</button>
+      <button class="btn" id="cancelEditBtn" type="button">取消</button>
+      <button class="btn primary" id="saveEditBtn" type="button">儲存</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* ============ 基本設定 ============ */
+var API_URL = "https://api.github.com/repos/gottrip/lulusbb-data/contents/data.json";
+var TOKEN_KEY = "babyTrackerToken";
+var ALERT_KEY = "babyTrackerAlerts";
+var DEFAULT_SETTINGS = { milkIntervalMin: 240, diaperIntervalMin: 180, pumpIntervalMin: 180, milkBottleMl: 80 };
+var KIND_LABEL = { milk: "喝奶", diaper: "尿布", pump: "媽媽擠奶" };
+var KIND_ICON = { milk: "🍼", diaper: "🧷", pump: "🤱" };
+var STOOL_LABEL = { yellow: "黃色", green: "綠色", white: "白色" };
+
+var token = localStorage.getItem(TOKEN_KEY) || "";
+var data = { settings: Object.assign({}, DEFAULT_SETTINGS), events: [] };
+var currentSha = null;
+var loaded = false;
+var busy = false;
+var activeTab = "milk";
+var pumpMl = 120;
+var alsoPeeChecked = false;
+var settingsDirty = false;
+var soundOn = false;
+var audioCtx = null;
+var editing = null; /* {kind, id|null} id=null 表示補登 */
+var toastTimer = null;
+
+/* ============ 小工具 ============ */
+function $(id) { return document.getElementById(id); }
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+function pad(n) { return (n < 10 ? "0" : "") + n; }
+function isToday(d) {
+  var now = new Date();
+  return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+}
+function fmtTime(d) { return pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+function fmtDateTime(d) {
+  if (isToday(d)) return "今天 " + fmtTime(d);
+  return (d.getMonth() + 1) + "/" + d.getDate() + " " + fmtTime(d);
+}
+function fmtFull(d) {
+  return d.getFullYear() + "/" + (d.getMonth() + 1) + "/" + d.getDate() + " " + fmtTime(d);
+}
+function toLocalInputValue(d) {
+  return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) +
+         "T" + pad(d.getHours()) + ":" + pad(d.getMinutes());
+}
+function toast(msg) {
+  var t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { t.classList.remove("show"); }, 2600);
+}
+function showError(msg) {
+  var b = $("errorBanner");
+  if (msg) { b.textContent = msg; b.classList.add("show"); }
+  else { b.textContent = ""; b.classList.remove("show"); }
+}
+function showWarn(msg) {
+  var b = $("warnBanner");
+  if (msg) { b.textContent = msg; b.classList.add("show"); }
+  else { b.textContent = ""; b.classList.remove("show"); }
+}
+function setStatus(msg) { $("statusLine").textContent = msg; }
+
+/* base64 <-> UTF-8 JSON */
+function encodeContent(text) {
+  var bytes = new TextEncoder().encode(text);
+  var bin = "";
+  var chunk = 0x8000;
+  for (var i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+}
+function decodeContent(b64) {
+  var bin = atob(String(b64).replace(/\s/g, ""));
+  var bytes = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
+/* ============ 資料存取 ============ */
+function normalizeData(raw) {
+  var d = (raw && typeof raw === "object") ? raw : {};
+  var s = Object.assign({}, DEFAULT_SETTINGS, d.settings || {});
+  ["milkIntervalMin", "diaperIntervalMin", "pumpIntervalMin", "milkBottleMl"].forEach(function (k) {
+    var v = Number(s[k]);
+    s[k] = (isFinite(v) && v > 0) ? v : DEFAULT_SETTINGS[k];
+  });
+  var events = Array.isArray(d.events) ? d.events.filter(function (e) {
+    return e && KIND_LABEL[e.kind] && e.occurredAt && !isNaN(Date.parse(e.occurredAt));
+  }) : [];
+  return { settings: s, events: events };
+}
+function apiHeaders() {
+  return {
+    "Authorization": "Bearer " + token,
+    "Accept": "application/vnd.github+json",
+    "X-GitHub-Api-Version": "2022-11-28"
+  };
+}
+function fetchLatest() {
+  return fetch(API_URL + "?t=" + Date.now(), { headers: apiHeaders(), cache: "no-store" })
+    .then(function (res) {
+      if (res.status === 404) return { notFound: true, data: normalizeData(null), sha: null };
+      if (!res.ok) {
+        var err = new Error("讀取失敗（HTTP " + res.status + "）");
+        err.status = res.status;
+        throw err;
+      }
+      return res.json().then(function (json) {
+        return { notFound: false, data: normalizeData(JSON.parse(decodeContent(json.content))), sha: json.sha };
+      });
+    });
+}
+function putData(newData, sha, message) {
+  var body = { message: message, content: encodeContent(JSON.stringify(newData, null, 2)) };
+  if (sha) body.sha = sha;
+  return fetch(API_URL, {
+    method: "PUT",
+    headers: Object.assign({ "Content-Type": "application/json" }, apiHeaders()),
+    body: JSON.stringify(body)
+  }).then(function (res) {
+    if (!res.ok) {
+      var err = new Error("寫入失敗（HTTP " + res.status + "）");
+      err.status = res.status;
+      throw err;
+    }
+    return res.json();
+  }).then(function (json) {
+    return json && json.content ? json.content.sha : null;
+  });
+}
+function describeError(err) {
+  if (err && (err.status === 401 || err.status === 403)) {
+    return "金鑰無效或權限不足，請按「更換金鑰」重新輸入（需只限 lulusbb-data、Contents 讀寫）。";
+  }
+  if (err && err.status === 404) return "找不到資料 repo 或 data.json，請確認金鑰有存取 lulusbb-data 的權限。";
+  return "連線或同步失敗：" + (err && err.message ? err.message : err) + "。畫面保留上次資料，稍後會自動重試。";
+}
+
+function loadData() {
+  if (!token) { showTokenOverlay(true); return Promise.resolve(false); }
+  showTokenOverlay(false);
+  return fetchLatest().then(function (fresh) {
+    if (fresh.notFound) {
+      /* data.json 還不存在：建立初始檔案 */
+      var initial = normalizeData(null);
+      return putData(initial, null, "建立寶寶記錄資料").then(function (sha) {
+        data = initial; currentSha = sha; loaded = true;
+        afterLoad();
+        return true;
+      });
+    }
+    data = fresh.data; currentSha = fresh.sha; loaded = true;
+    afterLoad();
+    return true;
+  }).catch(function (err) {
+    showError(describeError(err));
+    if (!loaded) setStatus("載入失敗，請檢查金鑰或網路後按「重新整理」。");
+    return false;
+  });
+}
+function afterLoad() {
+  showError("");
+  $("app").hidden = false;
+  setStatus("已同步・" + fmtTime(new Date()) + " 更新（每 30 秒自動同步）");
+  render();
+}
+
+/* 寫入前先重讀最新資料、合併變更再 PUT；409 衝突自動重讀重試一次 */
+function mutate(mutator, message, successMsg) {
+  if (busy) return Promise.resolve(false);
+  if (!token) { showTokenOverlay(true); return Promise.resolve(false); }
+  busy = true;
+  setStatus("儲存中…");
+  var attempt = function (triesLeft) {
+    return fetchLatest().then(function (fresh) {
+      var working = JSON.parse(JSON.stringify(fresh.data));
+      var proceed = mutator(working);
+      if (proceed === false) return false;
+      return putData(working, fresh.sha, message).then(function (sha) {
+        data = working; currentSha = sha; loaded = true;
+        return true;
+      });
+    }).catch(function (err) {
+      if (err && err.status === 409 && triesLeft > 0) return attempt(triesLeft - 1);
+      throw err;
+    });
+  };
+  return attempt(1).then(function (ok) {
+    busy = false;
+    if (ok) {
+      showError("");
+      $("app").hidden = false;
+      setStatus("已同步・" + fmtTime(new Date()) + " 更新（每 30 秒自動同步）");
+      render();
+      if (successMsg) toast(successMsg);
+    } else {
+      setStatus("已取消，未儲存。");
+    }
+    return ok;
+  }).catch(function (err) {
+    busy = false;
+    showError(describeError(err));
+    setStatus("儲存失敗，畫面保留上次資料。");
+    return false;
+  });
+}
+function nextId(d) {
+  var max = 0;
+  d.events.forEach(function (e) { if (Number(e.id) > max) max = Number(e.id); });
+  return max + 1;
+}
+function addEvent(d, fields) {
+  var ev = {
+    id: nextId(d),
+    kind: fields.kind,
+    amountMl: fields.amountMl != null ? fields.amountMl : null,
+    diaperType: fields.diaperType || null,
+    stoolColor: fields.stoolColor || null,
+    note: fields.note || "",
+    occurredAt: fields.occurredAt || new Date().toISOString()
+  };
+  if (fields.alsoPee) ev.alsoPee = true;
+  d.events.push(ev);
+  return ev;
+}
+
+/* ============ 計算 ============ */
+function sortedEvents(kind) {
+  return data.events.filter(function (e) { return e.kind === kind; })
+    .slice().sort(function (a, b) { return Date.parse(b.occurredAt) - Date.parse(a.occurredAt); });
+}
+function lastEvent(kind) {
+  var list = sortedEvents(kind);
+  return list.length ? list[0] : null;
+}
+function todayEvents(kind) {
+  return sortedEvents(kind).filter(function (e) { return isToday(new Date(e.occurredAt)); });
+}
+function intervalMin(kind) {
+  if (kind === "milk") return data.settings.milkIntervalMin;
+  if (kind === "diaper") return data.settings.diaperIntervalMin;
+  return data.settings.pumpIntervalMin;
+}
+function dueInfo(kind, now) {
+  var last = lastEvent(kind);
+  if (!last) return { last: null, dueAt: null, diffMs: null, stage: null };
+  var dueAt = new Date(Date.parse(last.occurredAt) + intervalMin(kind) * 60000);
+  var diffMs = dueAt.getTime() - now.getTime();
+  var stage = diffMs <= 0 ? "due" : (diffMs <= 10 * 60000 ? "pre" : null);
+  return { last: last, dueAt: dueAt, diffMs: diffMs, stage: stage };
+}
+function fmtCountdown(diffMs) {
+  var overdue = diffMs <= 0;
+  var totalSec = Math.floor(Math.abs(diffMs) / 1000);
+  var h = Math.floor(totalSec / 3600);
+  var m = Math.floor((totalSec % 3600) / 60);
+  var s = totalSec % 60;
+  var core = h > 0 ? (h + ":" + pad(m) + ":" + pad(s)) : (pad(m) + ":" + pad(s));
+  return overdue ? ("已到期 " + core) : core;
+}
+function eventText(e) {
+  if (e.kind === "milk") return "喝了 " + (e.amountMl != null ? e.amountMl : "?") + " ml";
+  if (e.kind === "pump") return "擠奶 " + (e.amountMl != null ? e.amountMl : "?") + " ml";
+  if (e.diaperType === "pee") return "尿尿";
+  if (e.diaperType === "dry") return "乾的";
+  if (e.diaperType === "poop") {
+    return "大便（" + (STOOL_LABEL[e.stoolColor] || "未選顏色") + "）" + (e.alsoPee ? "＋尿尿" : "");
+  }
+  return "尿布";
+}
+
+/* ============ 畫面渲染 ============ */
+function render() {
+  renderMilkCard();
+  renderDiaperCard();
+  renderPumpCard();
+  ["milk", "diaper", "pump"].forEach(renderColumn);
+  if (!settingsDirty) fillSettings();
+  tick();
+}
+function cardMetaHtml(kind) {
+  var info = dueInfo(kind, new Date());
+  if (!info.last) {
+    return '<div class="countdown">--:--</div>' +
+      '<div class="meta">尚未記錄，第一次打卡後開始倒數。</div>';
+  }
+  return '<div class="countdown" data-countdown="' + kind + '">' + fmtCountdown(info.diffMs) + '</div>' +
+    '<div class="meta">上次：<b>' + esc(fmtDateTime(new Date(info.last.occurredAt))) + '</b>・' + esc(eventText(info.last)) + '<br>' +
+    '下次：<b data-dueat="' + kind + '">' + esc(fmtDateTime(info.dueAt)) + '</b></div>';
+}
+function renderMilkCard() {
+  var bottle = data.settings.milkBottleMl;
+  var todayCount = todayEvents("milk").length;
+  var mealLine = todayCount >= 6
+    ? "今日已打卡 <b>" + todayCount + " / 6</b> 餐（已達六餐）"
+    : "今日第 <b>" + todayCount + " / 6</b> 餐已打卡，下一餐第 <b>" + (todayCount + 1) + "</b> 餐";
+  var buttons = [0, 10, 20, 30].map(function (remain) {
+    var drank = Math.max(0, bottle - remain);
+    return '<button class="big-btn milk" type="button" data-milk-remain="' + remain + '">' +
+      "剩 " + remain + " ml<small>喝了 " + drank + " ml</small></button>";
+  }).join("");
+  $("card-milk").innerHTML =
+    '<div class="card-head"><span class="dot milk"></span><h2>🍼 喝奶</h2></div>' +
+    cardMetaHtml("milk") +
+    '<div class="meta" style="margin-top:6px;">' + mealLine + '<br>一天六餐・間隔 ' +
+      (data.settings.milkIntervalMin / 60) + ' 小時・泡奶 ' + bottle + ' ml</div>' +
+    '<div class="btn-grid">' + buttons + "</div>";
+  Array.prototype.forEach.call($("card-milk").querySelectorAll("[data-milk-remain]"), function (btn) {
+    btn.addEventListener("click", function () {
+      var remain = Number(btn.getAttribute("data-milk-remain"));
+      var drank = Math.max(0, data.settings.milkBottleMl - remain);
+      mutate(function (d) {
+        addEvent(d, { kind: "milk", amountMl: drank });
+      }, "寶寶喝奶打卡", "🍼 已記錄喝奶 " + drank + " ml，重新倒數");
+    });
+  });
+}
+function renderDiaperCard() {
+  var last = lastEvent("diaper");
+  var whiteAlert = (last && last.diaperType === "poop" && last.stoolColor === "white")
+    ? '<div class="white-alert">⚠️ 上次大便為白色，請儘快聯絡小兒科醫師確認。</div>' : "";
+  $("card-diaper").innerHTML =
+    '<div class="card-head"><span class="dot diaper"></span><h2>🧷 換尿布</h2></div>' +
+    cardMetaHtml("diaper") +
+    '<div class="meta" style="margin-top:6px;">換完倒數 ' + (data.settings.diaperIntervalMin / 60) + ' 小時，中間替換重新倒數</div>' +
+    '<div class="btn-grid">' +
+      '<button class="big-btn diaper" type="button" id="diaperPeeBtn">尿尿</button>' +
+      '<button class="big-btn ghost" type="button" id="diaperDryBtn">乾的</button>' +
+    "</div>" +
+    '<label class="check-row"><input type="checkbox" id="alsoPeeCheck"' + (alsoPeeChecked ? " checked" : "") +
+      ">大便時同時有尿尿</label>" +
+    '<div class="btn-grid">' +
+      '<button class="big-btn diaper" type="button" data-stool="yellow">大便・黃色</button>' +
+      '<button class="big-btn diaper" type="button" data-stool="green">大便・綠色</button>' +
+      '<button class="big-btn full" type="button" data-stool="white" ' +
+        'style="background:#fff;color:#b91c1c;border:2px solid var(--due-line);">大便・白色（警示）</button>' +
+    "</div>" + whiteAlert;
+  $("alsoPeeCheck").addEventListener("change", function (e) { alsoPeeChecked = e.target.checked; });
+  $("diaperPeeBtn").addEventListener("click", function () { checkDiaper("pee", null); });
+  $("diaperDryBtn").addEventListener("click", function () { checkDiaper("dry", null); });
+  Array.prototype.forEach.call($("card-diaper").querySelectorAll("[data-stool]"), function (btn) {
+    btn.addEventListener("click", function () { checkDiaper("poop", btn.getAttribute("data-stool")); });
+  });
+}
+function checkDiaper(type, color) {
+  var alsoPee = type === "poop" && alsoPeeChecked;
+  mutate(function (d) {
+    addEvent(d, { kind: "diaper", diaperType: type, stoolColor: color, alsoPee: alsoPee });
+  }, "寶寶換尿布打卡", "🧷 已記錄尿布，重新倒數").then(function (ok) {
+    if (ok && color === "white") {
+      showWarn("⚠️ 已記錄白色大便，白色大便可能與健康狀況有關，請儘快聯絡小兒科醫師確認。");
+    } else if (ok) {
+      showWarn("");
+    }
+    alsoPeeChecked = false;
+    if (ok) render();
+  });
+}
+function renderPumpCard() {
+  var today = todayEvents("pump");
+  var total = today.reduce(function (sum, e) { return sum + (Number(e.amountMl) || 0); }, 0);
+  $("card-pump").innerHTML =
+    '<div class="card-head"><span class="dot pump"></span><h2>🤱 媽媽擠奶</h2></div>' +
+    cardMetaHtml("pump") +
+    '<div class="meta" style="margin-top:6px;">每次倒數 ' + (data.settings.pumpIntervalMin / 60) +
+      ' 小時・今日已擠 <b>' + today.length + '</b> 次・共 <b>' + total + ' ml</b></div>' +
+    '<div class="pump-row">' +
+      '<button class="step-btn" type="button" id="pumpMinus" aria-label="減少 10 ml">−</button>' +
+      '<div class="pump-input-wrap"><input id="pumpInput" type="number" inputmode="numeric" min="0" step="1" value="' +
+        pumpMl + '" aria-label="擠奶量 ml"><span>ml</span></div>' +
+      '<button class="step-btn" type="button" id="pumpPlus" aria-label="增加 10 ml">＋</button>' +
+    "</div>" +
+    '<div class="btn-grid"><button class="big-btn pump full" type="button" id="pumpCheckBtn">擠奶打卡</button></div>';
+  $("pumpMinus").addEventListener("click", function () { setPumpMl(pumpMl - 10); });
+  $("pumpPlus").addEventListener("click", function () { setPumpMl(pumpMl + 10); });
+  $("pumpInput").addEventListener("input", function (e) {
+    var v = Number(e.target.value);
+    pumpMl = isFinite(v) ? v : 0;
+  });
+  $("pumpCheckBtn").addEventListener("click", function () {
+    var amount = Math.round(Number(pumpMl));
+    if (!isFinite(amount) || amount <= 0) { toast("請輸入正確的擠奶量"); return; }
+    mutate(function (d) {
+      addEvent(d, { kind: "pump", amountMl: amount });
+    }, "媽媽擠奶打卡", "🤱 已記錄擠奶 " + amount + " ml，重新倒數");
+  });
+}
+function setPumpMl(v) {
+  pumpMl = Math.max(0, Math.round(v));
+  var input = $("pumpInput");
+  if (input) input.value = pumpMl;
+}
+function summaryHtml(kind) {
+  var today = todayEvents(kind);
+  var all = sortedEvents(kind);
+  var last = all.length ? all[0] : null;
+  var lines = [];
+  if (kind === "milk") {
+    var totalMilk = today.reduce(function (s, e) { return s + (Number(e.amountMl) || 0); }, 0);
+    lines.push("今日 <b>" + today.length + " / 6</b> 餐・共喝 <b>" + totalMilk + " ml</b>");
+  } else if (kind === "pump") {
+    var totalPump = today.reduce(function (s, e) { return s + (Number(e.amountMl) || 0); }, 0);
+    lines.push("今日擠奶 <b>" + today.length + "</b> 次・共 <b>" + totalPump + " ml</b>");
+  } else {
+    var pee = today.filter(function (e) { return e.diaperType === "pee" || e.alsoPee; }).length;
+    var poop = today.filter(function (e) { return e.diaperType === "poop"; }).length;
+    lines.push("今日換尿布 <b>" + today.length + "</b> 次・尿尿 <b>" + pee + "</b>・大便 <b>" + poop + "</b>");
+  }
+  lines.push(last
+    ? '<span class="muted">上次：' + esc(fmtDateTime(new Date(last.occurredAt))) + "・" + esc(eventText(last)) + "</span>"
+    : '<span class="muted">尚無紀錄</span>');
+  return '<div class="summary">' + lines.join("<br>") + "</div>";
+}
+function renderColumn(kind) {
+  var list = sortedEvents(kind);
+  var items = list.length ? list.map(function (e) {
+    var d = new Date(e.occurredAt);
+    return '<button class="event" type="button" data-edit-kind="' + kind + '" data-edit-id="' + e.id + '">' +
+      '<span class="what">' + esc(eventText(e)) +
+      (e.note ? '<span class="note">' + esc(e.note) + "</span>" : "") + "</span>" +
+      '<span class="when">' + esc(fmtDateTime(d)) + "</span></button>";
+  }).join("") : '<div class="empty">還沒有紀錄</div>';
+  $("col-" + kind).innerHTML =
+    '<div class="col-head"><h3><span class="dot ' + kind + '"></span>' + KIND_ICON[kind] + " " + KIND_LABEL[kind] + "</h3>" +
+    '<button class="backfill-btn" type="button" data-backfill="' + kind + '">＋ 補登</button></div>' +
+    summaryHtml(kind) +
+    '<div class="event-list">' + items + "</div>";
+  Array.prototype.forEach.call($("col-" + kind).querySelectorAll("[data-edit-id]"), function (btn) {
+    btn.addEventListener("click", function () {
+      openEditor(kind, Number(btn.getAttribute("data-edit-id")));
+    });
+  });
+  var bf = $("col-" + kind).querySelector("[data-backfill]");
+  if (bf) bf.addEventListener("click", function () { openEditor(kind, null); });
+}
+function fillSettings() {
+  $("setMilkInterval").value = data.settings.milkIntervalMin;
+  $("setDiaperInterval").value = data.settings.diaperIntervalMin;
+  $("setPumpInterval").value = data.settings.pumpIntervalMin;
+  $("setBottle").value = data.settings.milkBottleMl;
+}
+
+/* ============ 倒數與鈴聲 ============ */
+function tick() {
+  if (!loaded) return;
+  var now = new Date();
+  ["milk", "diaper", "pump"].forEach(function (kind) {
+    var info = dueInfo(kind, now);
+    var card = $("card-" + kind);
+    card.classList.toggle("warn", info.stage === "pre");
+    card.classList.toggle("due", info.stage === "due");
+    var cd = card.querySelector("[data-countdown]");
+    if (cd && info.diffMs != null) cd.textContent = fmtCountdown(info.diffMs);
+    if (soundOn && info.stage && info.last) maybeRing(kind, info);
+  });
+}
+function alertedSet() {
+  try { return JSON.parse(localStorage.getItem(ALERT_KEY) || "{}"); } catch (e) { return {}; }
+}
+function maybeRing(kind, info) {
+  var key = kind + "|" + info.last.id + "|" + info.last.occurredAt + "|" + info.stage;
+  var seen = alertedSet();
+  if (seen[key]) return;
+  seen[key] = Date.now();
+  /* 只保留最近的提醒紀錄，避免無限長大 */
+  var keys = Object.keys(seen).sort(function (a, b) { return seen[b] - seen[a]; }).slice(0, 60);
+  var trimmed = {};
+  keys.forEach(function (k) { trimmed[k] = seen[k]; });
+  localStorage.setItem(ALERT_KEY, JSON.stringify(trimmed));
+  ring(info.stage === "due");
+  toast((info.stage === "due" ? "⏰ " : "🔔 即將到期：") + KIND_LABEL[kind] +
+        (info.stage === "due" ? "時間到了" : "10 分鐘內到期"));
+}
+function beep(freq, startAt, dur) {
+  var osc = audioCtx.createOscillator();
+  var gain = audioCtx.createGain();
+  osc.type = "sine";
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(0.0001, startAt);
+  gain.gain.exponentialRampToValueAtTime(0.5, startAt + 0.03);
+  gain.gain.exponentialRampToValueAtTime(0.0001, startAt + dur);
+  osc.connect(gain).connect(audioCtx.destination);
+  osc.start(startAt);
+  osc.stop(startAt + dur + 0.05);
+}
+function ring(strong) {
+  if (navigator.vibrate) navigator.vibrate(strong ? [300, 120, 300, 120, 500] : [200, 100, 200]);
+  if (!audioCtx) return;
+  var t = audioCtx.currentTime + 0.02;
+  var notes = strong ? [880, 880, 1174, 880, 1174] : [880, 1174];
+  notes.forEach(function (freq, i) { beep(freq, t + i * 0.28, 0.24); });
+}
+function setSound(on) {
+  soundOn = on;
+  var btn = $("soundBtn");
+  btn.textContent = on ? "🔔 鈴聲已開啟" : "🔔 開啟鈴聲";
+  btn.classList.toggle("sound-on", on);
+  if (on) {
+    if (!audioCtx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+    ring(false);
+    toast("鈴聲已開啟，頁面開著時到期前 10 分鐘與到期各響一次");
+    tick();
+  } else {
+    toast("鈴聲已關閉");
+  }
+}
+
+/* ============ 修改／補登 ============ */
+function openEditor(kind, id) {
+  editing = { kind: kind, id: id };
+  var ev = id == null ? null : data.events.filter(function (e) { return Number(e.id) === Number(id); })[0];
+  if (id != null && !ev) { toast("找不到這筆紀錄，請重新整理"); return; }
+  $("editTitle").textContent = (ev ? "修改" : "補登") + KIND_LABEL[kind] + "紀錄";
+  $("deleteEventBtn").style.display = ev ? "" : "none";
+  var when = ev ? new Date(ev.occurredAt) : new Date();
+  var html = '<div class="field"><label for="editWhen">時間</label>' +
+    '<input id="editWhen" type="datetime-local" value="' + toLocalInputValue(when) + '"></div>';
+  if (kind === "milk" || kind === "pump") {
+    var amount = ev ? ev.amountMl : (kind === "pump" ? pumpMl : data.settings.milkBottleMl);
+    html += '<div class="field"><label for="editAmount">' +
+      (kind === "milk" ? "喝了多少（ml）" : "擠奶量（ml）") + "</label>" +
+      '<input id="editAmount" type="number" inputmode="numeric" min="0" step="1" value="' + amount + '"></div>';
+  } else {
+    var type = ev ? ev.diaperType : "pee";
+    var color = ev ? (ev.stoolColor || "yellow") : "yellow";
+    html += '<div class="field"><label for="editDiaperType">尿布內容</label>' +
+      '<select id="editDiaperType">' +
+        '<option value="pee"' + (type === "pee" ? " selected" : "") + ">尿尿</option>" +
+        '<option value="poop"' + (type === "poop" ? " selected" : "") + ">大便</option>" +
+        '<option value="dry"' + (type === "dry" ? " selected" : "") + ">乾的</option>" +
+      "</select></div>" +
+      '<div class="field" id="editColorField"><label for="editStoolColor">大便顏色</label>' +
+      '<select id="editStoolColor">' +
+        ["yellow", "green", "white"].map(function (c) {
+          return '<option value="' + c + '"' + (color === c ? " selected" : "") + ">" +
+            STOOL_LABEL[c] + (c === "white" ? "（警示）" : "") + "</option>";
+        }).join("") +
+      "</select></div>" +
+      '<label class="check-row" id="editAlsoPeeRow"><input type="checkbox" id="editAlsoPee"' +
+        (ev && ev.alsoPee ? " checked" : "") + ">同時有尿尿</label>";
+  }
+  html += '<div class="field"><label for="editNote">備註（可留空）</label>' +
+    '<input id="editNote" type="text" value="' + esc(ev ? ev.note : "") + '" placeholder="例如：喝得很順"></div>';
+  $("editFields").innerHTML = html;
+  if (kind === "diaper") {
+    var syncColorVisibility = function () {
+      var isPoop = $("editDiaperType").value === "poop";
+      $("editColorField").style.display = isPoop ? "" : "none";
+      $("editAlsoPeeRow").style.display = isPoop ? "" : "none";
+    };
+    $("editDiaperType").addEventListener("change", syncColorVisibility);
+    syncColorVisibility();
+  }
+  $("editOverlay").classList.add("show");
+}
+function closeEditor() {
+  editing = null;
+  $("editOverlay").classList.remove("show");
+}
+function collectEditorFields() {
+  var whenVal = $("editWhen").value;
+  var when = whenVal ? new Date(whenVal) : null;
+  if (!when || isNaN(when.getTime())) { toast("請選正確的時間"); return null; }
+  var fields = {
+    kind: editing.kind,
+    occurredAt: when.toISOString(),
+    note: $("editNote").value.trim(),
+    amountMl: null, diaperType: null, stoolColor: null, alsoPee: false
+  };
+  if (editing.kind === "milk" || editing.kind === "pump") {
+    var amount = Math.round(Number($("editAmount").value));
+    if (!isFinite(amount) || amount < 0) { toast("請輸入正確的 ml 數"); return null; }
+    fields.amountMl = amount;
+  } else {
+    fields.diaperType = $("editDiaperType").value;
+    if (fields.diaperType === "poop") {
+      fields.stoolColor = $("editStoolColor").value;
+      fields.alsoPee = $("editAlsoPee").checked;
+    }
+  }
+  return fields;
+}
+function saveEditor() {
+  if (!editing) return;
+  var fields = collectEditorFields();
+  if (!fields) return;
+  var kind = editing.kind, id = editing.id;
+  closeEditor();
+  mutate(function (d) {
+    if (id == null) {
+      addEvent(d, fields);
+    } else {
+      var ev = d.events.filter(function (e) { return Number(e.id) === Number(id); })[0];
+      if (!ev) return false;
+      ev.amountMl = fields.amountMl;
+      ev.diaperType = fields.diaperType;
+      ev.stoolColor = fields.stoolColor;
+      ev.note = fields.note;
+      ev.occurredAt = fields.occurredAt;
+      if (fields.alsoPee) ev.alsoPee = true; else delete ev.alsoPee;
+    }
+  }, (id == null ? "補登" : "修改") + KIND_LABEL[kind] + "紀錄",
+     "已儲存" + KIND_LABEL[kind] + "紀錄").then(function (ok) {
+    if (ok && fields.stoolColor === "white") {
+      showWarn("⚠️ 白色大便可能與健康狀況有關，請儘快聯絡小兒科醫師確認。");
+    }
+  });
+}
+function deleteEditorEvent() {
+  if (!editing || editing.id == null) return;
+  var kind = editing.kind, id = editing.id;
+  if (!window.confirm("確定要刪除這筆" + KIND_LABEL[kind] + "紀錄嗎？")) return;
+  closeEditor();
+  mutate(function (d) {
+    var before = d.events.length;
+    d.events = d.events.filter(function (e) { return Number(e.id) !== Number(id); });
+    return d.events.length !== before;
+  }, "刪除" + KIND_LABEL[kind] + "紀錄", "已刪除這筆紀錄");
+}
+
+/* ============ 金鑰 ============ */
+function showTokenOverlay(show) {
+  $("tokenOverlay").classList.toggle("show", !!show);
+  if (show) setTimeout(function () { $("tokenInput").focus(); }, 50);
+}
+function saveToken() {
+  var value = $("tokenInput").value.trim();
+  if (!value) { toast("請先貼上金鑰"); return; }
+  token = value;
+  localStorage.setItem(TOKEN_KEY, token);
+  $("tokenInput").value = "";
+  showTokenOverlay(false);
+  setStatus("驗證金鑰並載入資料中…");
+  loadData().then(function (ok) {
+    if (ok) toast("金鑰已儲存，資料同步完成");
+  });
+}
+function changeToken() {
+  if (!window.confirm("要清除這台裝置儲存的金鑰並重新輸入嗎？")) return;
+  token = "";
+  localStorage.removeItem(TOKEN_KEY);
+  loaded = false;
+  $("app").hidden = true;
+  setStatus("請輸入新的金鑰。");
+  showTokenOverlay(true);
+}
+
+/* ============ 事件綁定與啟動 ============ */
+$("saveTokenBtn").addEventListener("click", saveToken);
+$("tokenInput").addEventListener("keydown", function (e) {
+  if (e.key === "Enter") saveToken();
+});
+$("changeTokenBtn").addEventListener("click", changeToken);
+$("refreshBtn").addEventListener("click", function () {
+  setStatus("同步中…");
+  loadData();
+});
+$("soundBtn").addEventListener("click", function () { setSound(!soundOn); });
+Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (tab) {
+  tab.addEventListener("click", function () {
+    activeTab = tab.getAttribute("data-tab");
+    Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (t) {
+      t.classList.toggle("active", t === tab);
+    });
+    ["milk", "diaper", "pump"].forEach(function (kind) {
+      $("col-" + kind).classList.toggle("active", kind === activeTab);
+    });
+  });
+});
+["setMilkInterval", "setDiaperInterval", "setPumpInterval", "setBottle"].forEach(function (id) {
+  $(id).addEventListener("input", function () { settingsDirty = true; });
+});
+$("saveSettingsBtn").addEventListener("click", function () {
+  var values = {
+    milkIntervalMin: Math.round(Number($("setMilkInterval").value)),
+    diaperIntervalMin: Math.round(Number($("setDiaperInterval").value)),
+    pumpIntervalMin: Math.round(Number($("setPumpInterval").value)),
+    milkBottleMl: Math.round(Number($("setBottle").value))
+  };
+  var valid = Object.keys(values).every(function (k) { return isFinite(values[k]) && values[k] > 0; });
+  if (!valid) { toast("設定數字都要大於 0"); return; }
+  mutate(function (d) {
+    d.settings = Object.assign({}, d.settings, values);
+  }, "更新寶寶記錄設定", "⚙️ 設定已儲存").then(function (ok) {
+    if (ok) settingsDirty = false;
+  });
+});
+$("cancelEditBtn").addEventListener("click", closeEditor);
+$("saveEditBtn").addEventListener("click", saveEditor);
+$("deleteEventBtn").addEventListener("click", deleteEditorEvent);
+$("editOverlay").addEventListener("click", function (e) {
+  if (e.target === $("editOverlay")) closeEditor();
+});
+
+loadData();
+setInterval(tick, 1000);
+setInterval(function () {
+  if (token && !busy) loadData();
+}, 30000);
+</script>
+</body>
+</html>
