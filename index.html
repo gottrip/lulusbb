@@ -111,6 +111,14 @@
     font-variant-numeric:tabular-nums;box-sizing:border-box;}
   .formula-result{margin-top:10px;font-size:15px;line-height:1.7;font-variant-numeric:tabular-nums;}
   .formula-result b{color:#b45309;}
+  .review-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 14px;
+    background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;}
+  .review-bar button{min-height:44px;padding:8px 14px;font-size:15px;font-weight:800;
+    background:#fdf1e7;color:var(--accent-dark);border:1.5px solid var(--line);border-radius:12px;}
+  .review-bar button.active{background:var(--accent-dark);color:#fff;}
+  .review-bar input[type="date"]{min-height:44px;font-size:16px;font-weight:700;color:var(--ink);
+    border:1.5px solid var(--line);border-radius:12px;padding:6px 10px;background:#fff;box-sizing:border-box;}
+  .review-label{font-size:15px;font-weight:800;}
   .big-btn.pump{background:var(--pump);}
   .start-milk-btn{width:100%;min-height:68px;margin-top:14px;font-size:21px;font-weight:900;
     color:#fff;background:var(--milk);border-radius:16px;padding:12px;box-shadow:0 4px 14px rgba(245,158,11,.35);}
@@ -237,7 +245,8 @@
     <article class="card" id="card-pump"></article>
   </section>
 
-  <h2 class="section-title">紀錄歷史</h2>
+  <h2 class="section-title">📅 紀錄回顧</h2>
+  <div id="reviewBar"></div>
   <section class="history">
     <div class="col" id="col-milk"></div>
     <div class="col" id="col-diaper"></div>
@@ -327,6 +336,8 @@ var pumpMl = 120;
 var pumpTimeValue = ""; /* 使用者手動選的擠奶時間（datetime-local 字串），空＝用現在時間 */
 var pumpTimeTouched = false;
 var weightDraft = null; /* 體重輸入中尚未儲存的值，避免自動同步重繪洗掉 */
+var reviewDateKey = null; /* 回顧選的日曆天 YYYY-MM-DD，null＝今天 */
+var reviewAll = false; /* true＝顯示全部紀錄 */
 var alsoPeeChecked = false;
 var settingsDirty = false;
 var soundOn = false;
@@ -360,6 +371,22 @@ function fmtFull(d) {
 function toLocalInputValue(d) {
   return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) +
          "T" + pad(d.getHours()) + ":" + pad(d.getMinutes());
+}
+function localDateKey(d) {
+  return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+}
+function reviewDayLabel() {
+  if (reviewAll) return "全部";
+  var key = reviewDateKey || localDateKey(new Date());
+  if (key === localDateKey(new Date())) return "今日";
+  var parts = key.split("-");
+  return Number(parts[1]) + "/" + Number(parts[2]);
+}
+function reviewEvents(kind) {
+  var list = sortedEvents(kind);
+  if (reviewAll) return list;
+  var key = reviewDateKey || localDateKey(new Date());
+  return list.filter(function (e) { return localDateKey(new Date(e.occurredAt)) === key; });
 }
 function toast(msg) {
   var t = $("toast");
@@ -658,6 +685,7 @@ function render() {
   renderMilkCard();
   renderDiaperCard();
   renderPumpCard();
+  renderReviewBar();
   ["milk", "diaper", "pump"].forEach(renderColumn);
   if (!settingsDirty) fillSettings();
   renderFormulaSettings();
@@ -968,39 +996,71 @@ function setPumpMl(v) {
   var input = $("pumpInput");
   if (input) input.value = pumpMl;
 }
+function renderReviewBar() {
+  var bar = $("reviewBar");
+  if (!bar) return;
+  if (document.activeElement && document.activeElement.id === "reviewDateInput") return;
+  var key = reviewDateKey || localDateKey(new Date());
+  bar.innerHTML =
+    '<div class="review-bar"><span class="review-label">看哪一天：</span>' +
+    '<button type="button" id="reviewPrevBtn">◀ 前一天</button>' +
+    '<input id="reviewDateInput" type="date" value="' + esc(key) + '" max="' + esc(localDateKey(new Date())) + '">' +
+    '<button type="button" id="reviewNextBtn">後一天 ▶</button>' +
+    '<button type="button" id="reviewTodayBtn"' + (!reviewAll && key === localDateKey(new Date()) ? ' class="active"' : "") + '>今天</button>' +
+    '<button type="button" id="reviewAllBtn"' + (reviewAll ? ' class="active"' : "") + '>全部紀錄</button>' +
+    '<span class="review-label">' + (reviewAll ? "顯示全部紀錄" : "顯示 " + esc(reviewDayLabel()) + " 的紀錄") + "</span></div>";
+  function shiftDay(delta) {
+    var parts = (reviewDateKey || localDateKey(new Date())).split("-");
+    var d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]) + delta);
+    if (localDateKey(d) > localDateKey(new Date())) { toast("不能看未來日期"); return; }
+    reviewDateKey = localDateKey(d);
+    reviewAll = false;
+    render();
+  }
+  $("reviewPrevBtn").addEventListener("click", function () { shiftDay(-1); });
+  $("reviewNextBtn").addEventListener("click", function () { shiftDay(1); });
+  $("reviewTodayBtn").addEventListener("click", function () {
+    reviewDateKey = localDateKey(new Date()); reviewAll = false; render();
+  });
+  $("reviewAllBtn").addEventListener("click", function () { reviewAll = true; render(); });
+  $("reviewDateInput").addEventListener("change", function (e) {
+    if (!e.target.value) return;
+    reviewDateKey = e.target.value; reviewAll = false; render();
+  });
+}
 function summaryHtml(kind) {
-  var today = todayEvents(kind);
-  var all = sortedEvents(kind);
-  var last = all.length ? all[0] : null;
+  var today = reviewEvents(kind);
+  var label = reviewDayLabel();
+  var last = today.length ? today[0] : null;
   var lines = [];
   if (kind === "milk") {
     var totalMilk = today.reduce(function (s, e) { return s + (Number(e.amountMl) || 0); }, 0);
-    lines.push("今日 <b>" + today.length + " / 6</b> 餐・共喝 <b>" + totalMilk + " ml</b>");
+    lines.push(label + " <b>" + today.length + "</b> 餐・共喝 <b>" + totalMilk + " ml</b>");
   } else if (kind === "pump") {
     var totalPump = today.reduce(function (s, e) { return s + (Number(e.amountMl) || 0); }, 0);
-    lines.push("今日擠奶 <b>" + today.length + "</b> 次・共 <b>" + totalPump + " ml</b>");
+    lines.push(label + "擠奶 <b>" + today.length + "</b> 次・共 <b>" + totalPump + " ml</b>");
   } else {
     var pee = today.filter(function (e) { return e.diaperType === "pee" || e.alsoPee; }).length;
     var poop = today.filter(function (e) { return e.diaperType === "poop"; }).length;
-    lines.push("今日換尿布 <b>" + today.length + "</b> 次・尿尿 <b>" + pee + "</b>・大便 <b>" + poop + "</b>");
+    lines.push(label + "換尿布 <b>" + today.length + "</b> 次・尿尿 <b>" + pee + "</b>・大便 <b>" + poop + "</b>");
   }
   var dadN = today.filter(function (e) { return e.recorder === "dad"; }).length;
   var momN = today.filter(function (e) { return e.recorder === "mom"; }).length;
-  lines.push("今日記錄：爸爸 <b>" + dadN + "</b> 筆・媽媽 <b>" + momN + "</b> 筆");
+  lines.push(label + "記錄：爸爸 <b>" + dadN + "</b> 筆・媽媽 <b>" + momN + "</b> 筆");
   lines.push(last
-    ? '<span class="muted">上次：' + esc(fmtDateTime(new Date(last.occurredAt))) + "・" + esc(eventText(last)) + "</span>"
-    : '<span class="muted">尚無紀錄</span>');
+    ? '<span class="muted">最近一筆：' + esc(fmtDateTime(new Date(last.occurredAt))) + "・" + esc(eventText(last)) + "</span>"
+    : '<span class="muted">這天尚無紀錄</span>');
   return '<div class="summary">' + lines.join("<br>") + "</div>";
 }
 function renderColumn(kind) {
-  var list = sortedEvents(kind);
+  var list = reviewEvents(kind);
   var items = list.length ? list.map(function (e) {
     var d = new Date(e.occurredAt);
     return '<button class="event" type="button" data-edit-kind="' + kind + '" data-edit-id="' + e.id + '">' +
       '<span class="what">' + esc(eventText(e)) + recorderBadgeHtml(e) +
       (e.note ? '<span class="note">' + esc(e.note) + "</span>" : "") + "</span>" +
       '<span class="when">' + esc(fmtDateTime(d)) + "</span></button>";
-  }).join("") : '<div class="empty">還沒有紀錄</div>';
+  }).join("") : '<div class="empty">這天還沒有紀錄</div>';
   $("col-" + kind).innerHTML =
     '<div class="col-head"><h3><span class="dot ' + kind + '"></span>' + KIND_ICON[kind] + " " + KIND_LABEL[kind] + "</h3>" +
     '<button class="backfill-btn" type="button" data-backfill="' + kind + '">＋ 補登</button></div>' +
