@@ -111,6 +111,19 @@
   .pump-input-wrap input{width:90px;max-width:100%;font-size:26px;font-weight:800;text-align:center;
     border:none;outline:none;color:var(--ink);background:transparent;font-variant-numeric:tabular-nums;}
   .pump-input-wrap span{color:var(--muted);font-weight:700;}
+  .pump-time-box{margin-top:12px;background:#fff;border:1.5px solid #fbcfe8;border-radius:14px;padding:12px;}
+  .pump-time-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;}
+  .pump-time-head label{font-size:15px;font-weight:800;}
+  .pump-now{font-size:14px;color:var(--muted);font-weight:700;font-variant-numeric:tabular-nums;}
+  .pump-now b{color:var(--pump);font-size:16px;}
+  .pump-time-box input[type="datetime-local"]{width:100%;margin-top:10px;min-height:52px;
+    font-size:17px;font-weight:700;color:var(--ink);border:1.5px solid var(--line);
+    border-radius:12px;padding:8px 10px;background:#fdf1e7;box-sizing:border-box;}
+  .pump-quick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px;}
+  .pump-quick button{min-height:44px;font-size:14px;font-weight:800;color:var(--pump);
+    background:#fff;border:1.5px solid #fbcfe8;border-radius:12px;padding:6px 2px;}
+  .pump-quick button:active{background:#fdf1e7;}
+  .pump-time-hint{font-size:13px;color:var(--muted);line-height:1.5;margin-top:8px;}
   .white-alert{background:var(--due-bg);border:1.5px solid var(--due-line);color:#7f1d1d;
     border-radius:12px;padding:10px 12px;margin-top:12px;font-size:14px;line-height:1.55;font-weight:600;}
 
@@ -287,6 +300,8 @@ var currentSha = null;
 var loaded = false;
 var busy = false;
 var pumpMl = 120;
+var pumpTimeValue = ""; /* 使用者手動選的擠奶時間（datetime-local 字串），空＝用現在時間 */
+var pumpTimeTouched = false;
 var alsoPeeChecked = false;
 var settingsDirty = false;
 var soundOn = false;
@@ -793,6 +808,8 @@ function checkDiaper(type, color) {
 function renderPumpCard() {
   var today = todayEvents("pump");
   var total = today.reduce(function (sum, e) { return sum + (Number(e.amountMl) || 0); }, 0);
+  var now = new Date();
+  var timeValue = pumpTimeTouched && pumpTimeValue ? pumpTimeValue : toLocalInputValue(now);
   $("card-pump").innerHTML =
     '<div class="card-head"><span class="dot pump"></span><h2>🤱 媽媽擠奶</h2></div>' +
     cardMetaHtml("pump") +
@@ -804,6 +821,18 @@ function renderPumpCard() {
         pumpMl + '" aria-label="擠奶量 ml"><span>ml</span></div>' +
       '<button class="step-btn" type="button" id="pumpPlus" aria-label="增加 10 ml">＋</button>' +
     "</div>" +
+    '<div class="pump-time-box">' +
+      '<div class="pump-time-head"><label for="pumpTimeInput">擠奶時間</label>' +
+      '<span class="pump-now">現在時間 <b id="pumpNowTime">' + fmtTime(now) + ":" + pad(now.getSeconds()) + "</b></span></div>" +
+      '<input id="pumpTimeInput" type="datetime-local" value="' + esc(timeValue) + '">' +
+      '<div class="pump-quick">' +
+        '<button type="button" data-pump-back="0">現在</button>' +
+        '<button type="button" data-pump-back="20">往前 20 分</button>' +
+        '<button type="button" data-pump-back="25">往前 25 分</button>' +
+        '<button type="button" data-pump-back="30">往前 30 分</button>' +
+      "</div>" +
+      '<div class="pump-time-hint">擠完才打卡時，選開始擠的時間（例如擠了 30 分鐘就按「往前 30 分」），倒數會從那個時間往後算。</div>' +
+    "</div>" +
     '<div class="btn-grid"><button class="big-btn pump full" type="button" id="pumpCheckBtn">擠奶打卡</button></div>';
   $("pumpMinus").addEventListener("click", function () { setPumpMl(pumpMl - 10); });
   $("pumpPlus").addEventListener("click", function () { setPumpMl(pumpMl + 10); });
@@ -811,12 +840,34 @@ function renderPumpCard() {
     var v = Number(e.target.value);
     pumpMl = isFinite(v) ? v : 0;
   });
+  $("pumpTimeInput").addEventListener("change", function (e) {
+    pumpTimeValue = e.target.value;
+    pumpTimeTouched = true;
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-pump-back]"), function (btn) {
+    btn.addEventListener("click", function () {
+      var backMin = Number(btn.getAttribute("data-pump-back")) || 0;
+      var picked = new Date(Date.now() - backMin * 60000);
+      pumpTimeValue = toLocalInputValue(picked);
+      pumpTimeTouched = backMin > 0;
+      var input = $("pumpTimeInput");
+      if (input) input.value = pumpTimeValue;
+      toast(backMin > 0 ? "擠奶時間設為 " + fmtTime(picked) : "擠奶時間設為現在");
+    });
+  });
   $("pumpCheckBtn").addEventListener("click", function () {
     var amount = Math.round(Number(pumpMl));
     if (!isFinite(amount) || amount <= 0) { toast("請輸入正確的擠奶量"); return; }
+    var timeVal = $("pumpTimeInput").value;
+    var when = timeVal ? new Date(timeVal) : new Date();
+    if (isNaN(when.getTime())) { toast("請選正確的擠奶時間"); return; }
+    if (when.getTime() > Date.now() + 60000) { toast("擠奶時間不能選未來時間"); return; }
+    var whenIso = when.toISOString();
     mutate(function (d) {
-      addEvent(d, { kind: "pump", amountMl: amount });
-    }, "媽媽擠奶打卡", "🤱 已記錄擠奶 " + amount + " ml，重新倒數");
+      addEvent(d, { kind: "pump", amountMl: amount, occurredAt: whenIso });
+    }, "媽媽擠奶打卡", "🤱 已記錄 " + fmtTime(when) + " 擠奶 " + amount + " ml，倒數從 " + fmtTime(when) + " 算").then(function (ok) {
+      if (ok) { pumpTimeValue = ""; pumpTimeTouched = false; render(); }
+    });
   });
 }
 function setPumpMl(v) {
@@ -890,6 +941,14 @@ function tick() {
     if (cd && info.diffMs != null) cd.textContent = fmtCountdown(info.diffMs);
     if (soundOn && info.stage && info.last) maybeRing(kind, info);
   });
+  var pumpNow = $("pumpNowTime");
+  if (pumpNow) pumpNow.textContent = fmtTime(now) + ":" + pad(now.getSeconds());
+  if (!pumpTimeTouched) {
+    var pumpTimeInput = $("pumpTimeInput");
+    if (pumpTimeInput && document.activeElement !== pumpTimeInput) {
+      pumpTimeInput.value = toLocalInputValue(now);
+    }
+  }
 }
 function alertedSet() {
   try { return JSON.parse(localStorage.getItem(ALERT_KEY) || "{}"); } catch (e) { return {}; }
