@@ -88,6 +88,21 @@
   .meal-slot.next .slot-badge{background:var(--milk);color:#fff;font-size:12px;font-weight:800;
     border-radius:999px;padding:3px 9px;white-space:nowrap;}
   .meal-extra{font-size:14px;color:var(--muted);margin-top:8px;line-height:1.6;}
+  .recent-three{display:flex;flex-direction:column;gap:8px;margin-top:14px;}
+  .recent-box{display:flex;align-items:center;gap:10px;border:1.5px solid var(--line);
+    border-radius:12px;padding:10px 12px;background:#fff;font-size:15px;}
+  .recent-box .slot-no{font-weight:800;color:var(--muted);white-space:nowrap;}
+  .recent-box .slot-main{flex:1;min-width:0;line-height:1.45;}
+  .recent-box .slot-plan{color:var(--muted);font-size:13px;}
+  .recent-box.done{background:#f0fdf4;border-color:#86efac;}
+  .recent-box.now{border-color:var(--milk);background:#fffbeb;box-shadow:0 0 0 2px #fde68a;}
+  .recent-box.now.diaper-now{border-color:var(--diaper);background:#f0fdfa;box-shadow:0 0 0 2px #99f6e4;}
+  .recent-box .now-clock{font-size:20px;font-weight:900;font-variant-numeric:tabular-nums;}
+  .today-stats{margin-top:10px;background:#f0fdfa;border:1.5px solid #99f6e4;border-radius:12px;
+    padding:10px 12px;font-size:15px;font-weight:700;line-height:1.6;}
+  .pump-records{margin-top:16px;}
+  .pump-records-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;}
+  .pump-records-head h3{margin:0;font-size:16px;}
   .big-btn.pump{background:var(--pump);}
   .start-milk-btn{width:100%;min-height:68px;margin-top:14px;font-size:21px;font-weight:900;
     color:#fff;background:var(--milk);border-radius:16px;padding:12px;box-shadow:0 4px 14px rgba(245,158,11,.35);}
@@ -647,49 +662,41 @@ function cardMetaHtml(kind) {
     '<div class="meta">上次：<b>' + esc(fmtDateTime(new Date(info.last.occurredAt))) + '</b>・' + esc(eventText(info.last)) + recorderBadgeHtml(info.last) + '<br>' +
     '下次：<b data-dueat="' + kind + '">' + esc(fmtDateTime(info.dueAt)) + '</b></div>';
 }
-function mealSlotsHtml() {
-  var interval = data.settings.milkIntervalMin;
-  var todayAsc = todayEvents("milk").slice().sort(function (a, b) {
-    return Date.parse(a.occurredAt) - Date.parse(b.occurredAt);
-  });
-  var anchor = todayAsc.length ? new Date(todayAsc[0].occurredAt) : new Date();
-  var html = '<div class="meal-slots">';
-  for (var i = 0; i < 6; i++) {
-    var planned = new Date(anchor.getTime() + i * interval * 60000);
-    var done = todayAsc[i] || null;
-    var isNext = !done && i === todayAsc.length;
-    html += '<div class="meal-slot' + (done ? " done" : "") + (isNext ? " next" : "") + '">' +
-      '<span class="slot-no">第 ' + (i + 1) + ' 格</span>' +
+function recentThreeHtml(kind) {
+  var list = sortedEvents(kind); /* 新到舊 */
+  var now = new Date();
+  var info = dueInfo(kind, now);
+  var labels = kind === "milk" ? ["上上餐", "上一餐"] : ["上上次", "上次"];
+  var boxes = [list[1] || null, list[0] || null].map(function (e, i) {
+    return '<div class="recent-box' + (e ? " done" : "") + '">' +
+      '<span class="slot-no">' + labels[i] + "</span>" +
       '<span class="slot-main">' +
-      (done
-        ? "<b>" + esc(fmtTime(new Date(done.occurredAt))) + "</b>・喝了 <b>" +
-          (done.amountMl != null ? done.amountMl : "?") + " ml</b>・" + recorderLabel(done.recorder) + "餵" +
-          '<br><span class="slot-plan">預計 ' +
-          esc(fmtDateTime(planned)) + "</span>"
-        : "<b>預計 " + esc(fmtDateTime(planned)) + "</b>" +
-          (todayAsc.length ? "" : '<br><span class="slot-plan">待第一餐打卡後重新排定</span>')) +
-      "</span>" +
-      (done ? '<span class="slot-check">✓</span>' : "") +
-      (isNext ? '<span class="slot-badge">下一餐</span>' : "") +
-      "</div>";
+      (e
+        ? "<b>" + esc(fmtDateTime(new Date(e.occurredAt))) + "</b>・" + esc(eventText(e)) +
+          recorderBadgeHtml(e)
+        : '<span class="slot-plan">尚無紀錄</span>') +
+      "</span></div>";
+  }).join("");
+  var nextLine = info.dueAt
+    ? "下次預計 " + esc(fmtDateTime(info.dueAt))
+    : "第一次打卡後開始倒數";
+  if (kind === "milk" && data.pendingMilk) {
+    nextLine = "喝奶中・開始於 " + esc(fmtDateTime(new Date(data.pendingMilk.startedAt))) +
+      "・下一餐預計 " + esc(fmtDateTime(info.dueAt));
   }
-  html += "</div>";
-  if (todayAsc.length > 6) {
-    var extra = todayAsc.slice(6).map(function (e, idx) {
-      return "第 " + (7 + idx) + " 餐 " + fmtTime(new Date(e.occurredAt)) + "・喝了 " +
-        (e.amountMl != null ? e.amountMl : "?") + " ml・" + recorderLabel(e.recorder) + "餵";
-    }).join("；");
-    html += '<div class="meal-extra">今日超過六餐的額外記錄：' + esc(extra) + "</div>";
-  }
-  return html;
+  boxes += '<div class="recent-box now' + (kind === "diaper" ? " diaper-now" : "") + '">' +
+    '<span class="slot-no">現在</span>' +
+    '<span class="slot-main"><span class="now-clock" data-now-clock>' +
+    fmtTime(now) + ":" + pad(now.getSeconds()) + "</span>" +
+    '<br><span class="slot-plan">' + nextLine + "</span></span></div>";
+  return '<div class="recent-three">' + boxes + "</div>";
 }
 function renderMilkCard() {
   var bottle = data.settings.milkBottleMl;
   var pending = data.pendingMilk;
   var todayCount = todayEvents("milk").length;
-  var mealLine = todayCount >= 6
-    ? "今日已打卡 <b>" + todayCount + " / 6</b> 餐（已達六餐）"
-    : "今日已打卡 <b>" + todayCount + " / 6</b> 餐，下一餐第 <b>" + (todayCount + 1) + "</b> 格";
+  var todayMilkMl = todayEvents("milk").reduce(function (s, e) { return s + (Number(e.amountMl) || 0); }, 0);
+  var mealLine = "今日已喝 <b>" + todayCount + "</b> 餐・共 <b>" + todayMilkMl + " ml</b>";
   var buttons = [0, 10, 20, 30].map(function (remain) {
     var drank = Math.max(0, bottle - remain);
     return '<button class="big-btn milk" type="button" data-milk-remain="' + remain + '">' +
@@ -725,7 +732,7 @@ function renderMilkCard() {
     topHtml +
     '<div class="meta" style="margin-top:6px;">' + mealLine + '<br>一天六餐・間隔 ' +
       (data.settings.milkIntervalMin / 60) + ' 小時・泡奶 ' + bottle + ' ml</div>' +
-    mealSlotsHtml() +
+    recentThreeHtml("milk") +
     actionHtml;
   var startBtn = $("startMilkBtn");
   if (startBtn) startBtn.addEventListener("click", function () {
@@ -769,10 +776,16 @@ function renderDiaperCard() {
   var last = lastEvent("diaper");
   var whiteAlert = (last && last.diaperType === "poop" && last.stoolColor === "white")
     ? '<div class="white-alert">⚠️ 上次大便為白色，請儘快聯絡小兒科醫師確認。</div>' : "";
+  var todayDiaper = todayEvents("diaper");
+  var todayPee = todayDiaper.filter(function (e) { return e.diaperType === "pee" || e.alsoPee; }).length;
+  var todayPoop = todayDiaper.filter(function (e) { return e.diaperType === "poop"; }).length;
   $("card-diaper").innerHTML =
     '<div class="card-head"><span class="dot diaper"></span><h2>🧷 換尿布</h2></div>' +
     cardMetaHtml("diaper") +
     '<div class="meta" style="margin-top:6px;">換完倒數 ' + (data.settings.diaperIntervalMin / 60) + ' 小時，中間替換重新倒數</div>' +
+    recentThreeHtml("diaper") +
+    '<div class="today-stats">今日（日曆天）統計：尿尿 <b>' + todayPee + '</b> 次・大便 <b>' +
+      todayPoop + '</b> 次・共換尿布 <b>' + todayDiaper.length + '</b> 次</div>' +
     '<div class="btn-grid">' +
       '<button class="big-btn pee" type="button" id="diaperPeeBtn">純尿尿</button>' +
       '<button class="big-btn ghost" type="button" id="diaperDryBtn">乾的</button>' +
@@ -805,6 +818,18 @@ function checkDiaper(type, color) {
     if (ok) render();
   });
 }
+function pumpRecordsHtml() {
+  var list = sortedEvents("pump").slice(0, 5);
+  var items = list.length ? list.map(function (e) {
+    return '<button class="event" type="button" data-pump-edit-id="' + e.id + '">' +
+      '<span class="what">' + esc(eventText(e)) + recorderBadgeHtml(e) +
+      (e.note ? '<span class="note">' + esc(e.note) + "</span>" : "") + "</span>" +
+      '<span class="when">' + esc(fmtDateTime(new Date(e.occurredAt))) + "</span></button>";
+  }).join("") : '<div class="empty">還沒有擠奶紀錄</div>';
+  return '<div class="pump-records"><div class="pump-records-head"><h3>最近擠奶紀錄</h3>' +
+    '<button class="backfill-btn" type="button" id="pumpBackfillBtn">＋ 補登</button></div>' +
+    '<div class="event-list">' + items + "</div></div>";
+}
 function renderPumpCard() {
   var today = todayEvents("pump");
   var total = today.reduce(function (sum, e) { return sum + (Number(e.amountMl) || 0); }, 0);
@@ -833,7 +858,8 @@ function renderPumpCard() {
       "</div>" +
       '<div class="pump-time-hint">擠完才打卡時，選開始擠的時間（例如擠了 30 分鐘就按「往前 30 分」），倒數會從那個時間往後算。</div>' +
     "</div>" +
-    '<div class="btn-grid"><button class="big-btn pump full" type="button" id="pumpCheckBtn">擠奶打卡</button></div>';
+    '<div class="btn-grid"><button class="big-btn pump full" type="button" id="pumpCheckBtn">擠奶打卡</button></div>' +
+    pumpRecordsHtml();
   $("pumpMinus").addEventListener("click", function () { setPumpMl(pumpMl - 10); });
   $("pumpPlus").addEventListener("click", function () { setPumpMl(pumpMl + 10); });
   $("pumpInput").addEventListener("input", function (e) {
@@ -869,6 +895,13 @@ function renderPumpCard() {
       if (ok) { pumpTimeValue = ""; pumpTimeTouched = false; render(); }
     });
   });
+  Array.prototype.forEach.call($("card-pump").querySelectorAll("[data-pump-edit-id]"), function (btn) {
+    btn.addEventListener("click", function () {
+      openEditor("pump", Number(btn.getAttribute("data-pump-edit-id")));
+    });
+  });
+  var pumpBf = $("pumpBackfillBtn");
+  if (pumpBf) pumpBf.addEventListener("click", function () { openEditor("pump", null); });
 }
 function setPumpMl(v) {
   pumpMl = Math.max(0, Math.round(v));
@@ -940,6 +973,9 @@ function tick() {
     var cd = card.querySelector("[data-countdown]");
     if (cd && info.diffMs != null) cd.textContent = fmtCountdown(info.diffMs);
     if (soundOn && info.stage && info.last) maybeRing(kind, info);
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-now-clock]"), function (el) {
+    el.textContent = fmtTime(now) + ":" + pad(now.getSeconds());
   });
   var pumpNow = $("pumpNowTime");
   if (pumpNow) pumpNow.textContent = fmtTime(now) + ":" + pad(now.getSeconds());
