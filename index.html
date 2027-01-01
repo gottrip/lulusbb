@@ -55,6 +55,22 @@
   .big-btn small{display:block;font-size:13px;font-weight:600;opacity:.92;}
   .big-btn:active{transform:scale(.98);}
   .big-btn.milk{background:var(--milk);} .big-btn.diaper{background:var(--diaper);}
+  .big-btn.pee{background:#2563eb;color:#fff;}
+  .big-btn.stool-yellow{background:#facc15;color:#713f12;}
+  .big-btn.stool-green{background:#16a34a;color:#fff;}
+  .big-btn.stool-white{background:#dc2626;color:#fff;border:2px solid #b91c1c;}
+  .meal-slots{display:flex;flex-direction:column;gap:8px;margin-top:14px;}
+  .meal-slot{display:flex;align-items:center;gap:10px;border:1.5px solid var(--line);
+    border-radius:12px;padding:10px 12px;background:#fff;font-size:15px;}
+  .meal-slot .slot-no{font-weight:800;color:var(--muted);white-space:nowrap;}
+  .meal-slot .slot-main{flex:1;min-width:0;line-height:1.45;}
+  .meal-slot .slot-plan{color:var(--muted);font-size:13px;}
+  .meal-slot.done{background:#f0fdf4;border-color:#86efac;}
+  .meal-slot.done .slot-check{color:var(--ok);font-size:20px;font-weight:900;}
+  .meal-slot.next{border-color:var(--milk);background:#fffbeb;box-shadow:0 0 0 2px #fde68a;}
+  .meal-slot.next .slot-badge{background:var(--milk);color:#fff;font-size:12px;font-weight:800;
+    border-radius:999px;padding:3px 9px;white-space:nowrap;}
+  .meal-extra{font-size:14px;color:var(--muted);margin-top:8px;line-height:1.6;}
   .big-btn.pump{background:var(--pump);}
   .big-btn.ghost{background:#fff;color:var(--ink);border:1.5px solid var(--line);}
   .big-btn.full{grid-column:1/-1;}
@@ -73,20 +89,10 @@
     border-radius:12px;padding:10px 12px;margin-top:12px;font-size:14px;line-height:1.55;font-weight:600;}
 
   .section-title{margin:26px 0 10px;font-size:19px;}
-  .tabs{display:flex;gap:8px;margin-bottom:12px;}
-  .tab{flex:1;min-height:50px;font-size:16px;font-weight:700;background:#fff;
-    border:1.5px solid var(--line);color:var(--muted);border-radius:12px;padding:8px 4px;}
-  .tab.active{color:#fff;border-color:transparent;}
-  .tab.active[data-tab="milk"]{background:var(--milk);}
-  .tab.active[data-tab="diaper"]{background:var(--diaper);}
-  .tab.active[data-tab="pump"]{background:var(--pump);}
-  @media(min-width:900px){.tabs{display:none;}}
   .history{display:grid;grid-template-columns:1fr;gap:14px;}
   @media(min-width:900px){.history{grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;}}
   .col{background:var(--card);border:1.5px solid var(--line);border-radius:var(--radius);
-    padding:14px;box-shadow:var(--shadow);min-width:0;display:none;}
-  .col.active{display:block;}
-  @media(min-width:900px){.col{display:block;}}
+    padding:14px;box-shadow:var(--shadow);min-width:0;display:block;}
   .col-head{display:flex;align-items:center;justify-content:space-between;gap:8px;}
   .col-head h3{margin:0;font-size:17px;display:flex;align-items:center;gap:8px;}
   .summary{background:#fdf6ee;border-radius:12px;padding:10px 12px;margin:10px 0;
@@ -105,7 +111,12 @@
   .empty{color:var(--muted);font-size:14px;padding:14px 4px;text-align:center;}
 
   .settings{background:var(--card);border:1.5px solid var(--line);border-radius:var(--radius);
-    padding:16px;box-shadow:var(--shadow);margin-top:14px;}
+    padding:6px 16px 16px;box-shadow:var(--shadow);margin-top:14px;}
+  .settings summary{font-size:18px;font-weight:800;cursor:pointer;padding:12px 0 4px;
+    list-style:none;display:flex;align-items:center;justify-content:space-between;}
+  .settings summary::-webkit-details-marker{display:none;}
+  .settings summary .chev{color:var(--muted);font-size:15px;transition:transform .2s;}
+  .settings[open ] summary .chev{transform:rotate(180deg);}
   .settings-grid{display:grid;grid-template-columns:1fr;gap:12px;margin-top:12px;}
   @media(min-width:700px){.settings-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
   .field label{display:block;font-size:14px;font-weight:700;margin-bottom:6px;}
@@ -163,19 +174,14 @@
   </section>
 
   <h2 class="section-title">紀錄歷史</h2>
-  <div class="tabs" role="tablist">
-    <button class="tab active" type="button" data-tab="milk">🍼 喝奶</button>
-    <button class="tab" type="button" data-tab="diaper">🧷 尿布</button>
-    <button class="tab" type="button" data-tab="pump">🤱 擠奶</button>
-  </div>
   <section class="history">
-    <div class="col active" id="col-milk"></div>
+    <div class="col" id="col-milk"></div>
     <div class="col" id="col-diaper"></div>
     <div class="col" id="col-pump"></div>
   </section>
 
-  <section class="settings">
-    <h2>⚙️ 設定</h2>
+  <details class="settings">
+    <summary>⚙️ 設定<span class="chev">▾ 點一下展開</span></summary>
     <div class="settings-grid">
       <div class="field">
         <label for="setMilkInterval">喝奶間隔（分鐘）<span class="hint">　預設 240＝4 小時</span></label>
@@ -195,7 +201,7 @@
       </div>
     </div>
     <button class="btn primary" id="saveSettingsBtn" type="button">儲存設定</button>
-  </section>
+  </details>
 
   <p class="footer-note">資料存在私人 GitHub repo（lulusbb-data），各裝置開啟同一網址即同步。<br>
   點任一筆紀錄可修改或刪除；鈴聲需先按「開啟鈴聲」，頁面開著時才會響。</p>
@@ -250,7 +256,6 @@ var data = { settings: Object.assign({}, DEFAULT_SETTINGS), events: [] };
 var currentSha = null;
 var loaded = false;
 var busy = false;
-var activeTab = "milk";
 var pumpMl = 120;
 var alsoPeeChecked = false;
 var settingsDirty = false;
@@ -504,7 +509,7 @@ function fmtCountdown(diffMs) {
 function eventText(e) {
   if (e.kind === "milk") return "喝了 " + (e.amountMl != null ? e.amountMl : "?") + " ml";
   if (e.kind === "pump") return "擠奶 " + (e.amountMl != null ? e.amountMl : "?") + " ml";
-  if (e.diaperType === "pee") return "尿尿";
+  if (e.diaperType === "pee") return "純尿尿";
   if (e.diaperType === "dry") return "乾的";
   if (e.diaperType === "poop") {
     return "大便（" + (STOOL_LABEL[e.stoolColor] || "未選顏色") + "）" + (e.alsoPee ? "＋尿尿" : "");
@@ -531,12 +536,47 @@ function cardMetaHtml(kind) {
     '<div class="meta">上次：<b>' + esc(fmtDateTime(new Date(info.last.occurredAt))) + '</b>・' + esc(eventText(info.last)) + '<br>' +
     '下次：<b data-dueat="' + kind + '">' + esc(fmtDateTime(info.dueAt)) + '</b></div>';
 }
+function mealSlotsHtml() {
+  var interval = data.settings.milkIntervalMin;
+  var todayAsc = todayEvents("milk").slice().sort(function (a, b) {
+    return Date.parse(a.occurredAt) - Date.parse(b.occurredAt);
+  });
+  var anchor = todayAsc.length ? new Date(todayAsc[0].occurredAt) : new Date();
+  var html = '<div class="meal-slots">';
+  for (var i = 0; i < 6; i++) {
+    var planned = new Date(anchor.getTime() + i * interval * 60000);
+    var done = todayAsc[i] || null;
+    var isNext = !done && i === todayAsc.length;
+    html += '<div class="meal-slot' + (done ? " done" : "") + (isNext ? " next" : "") + '">' +
+      '<span class="slot-no">第 ' + (i + 1) + ' 格</span>' +
+      '<span class="slot-main">' +
+      (done
+        ? "<b>" + esc(fmtTime(new Date(done.occurredAt))) + "</b>・喝了 <b>" +
+          (done.amountMl != null ? done.amountMl : "?") + ' ml</b><br><span class="slot-plan">預計 ' +
+          esc(fmtDateTime(planned)) + "</span>"
+        : "<b>預計 " + esc(fmtDateTime(planned)) + "</b>" +
+          (todayAsc.length ? "" : '<br><span class="slot-plan">待第一餐打卡後重新排定</span>')) +
+      "</span>" +
+      (done ? '<span class="slot-check">✓</span>' : "") +
+      (isNext ? '<span class="slot-badge">下一餐</span>' : "") +
+      "</div>";
+  }
+  html += "</div>";
+  if (todayAsc.length > 6) {
+    var extra = todayAsc.slice(6).map(function (e, idx) {
+      return "第 " + (7 + idx) + " 餐 " + fmtTime(new Date(e.occurredAt)) + "・喝了 " +
+        (e.amountMl != null ? e.amountMl : "?") + " ml";
+    }).join("；");
+    html += '<div class="meal-extra">今日超過六餐的額外記錄：' + esc(extra) + "</div>";
+  }
+  return html;
+}
 function renderMilkCard() {
   var bottle = data.settings.milkBottleMl;
   var todayCount = todayEvents("milk").length;
   var mealLine = todayCount >= 6
     ? "今日已打卡 <b>" + todayCount + " / 6</b> 餐（已達六餐）"
-    : "今日第 <b>" + todayCount + " / 6</b> 餐已打卡，下一餐第 <b>" + (todayCount + 1) + "</b> 餐";
+    : "今日已打卡 <b>" + todayCount + " / 6</b> 餐，下一餐第 <b>" + (todayCount + 1) + "</b> 格";
   var buttons = [0, 10, 20, 30].map(function (remain) {
     var drank = Math.max(0, bottle - remain);
     return '<button class="big-btn milk" type="button" data-milk-remain="' + remain + '">' +
@@ -547,6 +587,7 @@ function renderMilkCard() {
     cardMetaHtml("milk") +
     '<div class="meta" style="margin-top:6px;">' + mealLine + '<br>一天六餐・間隔 ' +
       (data.settings.milkIntervalMin / 60) + ' 小時・泡奶 ' + bottle + ' ml</div>' +
+    mealSlotsHtml() +
     '<div class="btn-grid">' + buttons + "</div>";
   Array.prototype.forEach.call($("card-milk").querySelectorAll("[data-milk-remain]"), function (btn) {
     btn.addEventListener("click", function () {
@@ -567,16 +608,15 @@ function renderDiaperCard() {
     cardMetaHtml("diaper") +
     '<div class="meta" style="margin-top:6px;">換完倒數 ' + (data.settings.diaperIntervalMin / 60) + ' 小時，中間替換重新倒數</div>' +
     '<div class="btn-grid">' +
-      '<button class="big-btn diaper" type="button" id="diaperPeeBtn">尿尿</button>' +
+      '<button class="big-btn pee" type="button" id="diaperPeeBtn">純尿尿</button>' +
       '<button class="big-btn ghost" type="button" id="diaperDryBtn">乾的</button>' +
     "</div>" +
     '<label class="check-row"><input type="checkbox" id="alsoPeeCheck"' + (alsoPeeChecked ? " checked" : "") +
       ">大便時同時有尿尿</label>" +
     '<div class="btn-grid">' +
-      '<button class="big-btn diaper" type="button" data-stool="yellow">大便・黃色</button>' +
-      '<button class="big-btn diaper" type="button" data-stool="green">大便・綠色</button>' +
-      '<button class="big-btn full" type="button" data-stool="white" ' +
-        'style="background:#fff;color:#b91c1c;border:2px solid var(--due-line);">大便・白色（警示）</button>' +
+      '<button class="big-btn stool-yellow" type="button" data-stool="yellow">大便・黃色</button>' +
+      '<button class="big-btn stool-green" type="button" data-stool="green">大便・綠色</button>' +
+      '<button class="big-btn stool-white full" type="button" data-stool="white">大便・白色（警示）</button>' +
     "</div>" + whiteAlert;
   $("alsoPeeCheck").addEventListener("change", function (e) { alsoPeeChecked = e.target.checked; });
   $("diaperPeeBtn").addEventListener("click", function () { checkDiaper("pee", null); });
@@ -772,7 +812,7 @@ function openEditor(kind, id) {
     var color = ev ? (ev.stoolColor || "yellow") : "yellow";
     html += '<div class="field"><label for="editDiaperType">尿布內容</label>' +
       '<select id="editDiaperType">' +
-        '<option value="pee"' + (type === "pee" ? " selected" : "") + ">尿尿</option>" +
+        '<option value="pee"' + (type === "pee" ? " selected" : "") + ">純尿尿</option>" +
         '<option value="poop"' + (type === "poop" ? " selected" : "") + ">大便</option>" +
         '<option value="dry"' + (type === "dry" ? " selected" : "") + ">乾的</option>" +
       "</select></div>" +
@@ -903,17 +943,6 @@ $("refreshBtn").addEventListener("click", function () {
   loadData();
 });
 $("soundBtn").addEventListener("click", function () { setSound(!soundOn); });
-Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (tab) {
-  tab.addEventListener("click", function () {
-    activeTab = tab.getAttribute("data-tab");
-    Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (t) {
-      t.classList.toggle("active", t === tab);
-    });
-    ["milk", "diaper", "pump"].forEach(function (kind) {
-      $("col-" + kind).classList.toggle("active", kind === activeTab);
-    });
-  });
-});
 ["setMilkInterval", "setDiaperInterval", "setPumpInterval", "setBottle"].forEach(function (id) {
   $(id).addEventListener("input", function () { settingsDirty = true; });
 });
